@@ -91,6 +91,8 @@ tp-yt-paper-dialog, ytmusic-menu-popup-renderer, tp-yt-paper-listbox {
 #player-bar-background, ytmusic-miniplayer, ytmusic-search-box #input-box,
 ytmusic-search-box .search-box { background-color: ${surface} !important; }
 ytmusic-menu-popup-renderer, tp-yt-paper-listbox { background-color: ${surface} !important; }
+/* YouTube Music's browse-page gradient is half a screen tall and repeats: invisible on its black, bands on ours. */
+ytmusic-browse-response .background-gradient { background-repeat: no-repeat !important; }
 ::selection { background: ${accent}; color: #000; }
 ${font ? `ytmusic-app, ytmusic-app * { font-family: "${font}", "YouTube Sans", Roboto, sans-serif !important; }` : ''}
 ${radius !== undefined ? `
@@ -115,5 +117,7 @@ body, #guide-wrapper, ytmusic-player-page, #nav-bar-background, #mini-guide-back
   background-color: transparent !important;
 }
 #player-bar-background, ytmusic-miniplayer { background-color: rgba(0, 0, 0, 0.45) !important; backdrop-filter: none; }
+/* The browse-page gradient fades into the solid theme colour, which would hide the art behind it. */
+ytmusic-browse-response .background-gradient { background-image: none !important; }
 `
 }

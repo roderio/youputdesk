@@ -39,3 +39,17 @@ describe('safeColor / isTheme', () => {
     expect(artBackgroundCss('https://a/b"); x: y; ("')).not.toContain('");')
   })
 })
+
+describe('the browse-page gradient', () => {
+  // YouTube Music sizes it to half the screen and lets it repeat: invisible on its own black, dark bands on a theme.
+  it('stops repeating under a theme', () => {
+    const midnight = BUILT_IN_THEMES.find((t) => t.id === 'midnight')!
+    expect(themeCss(midnight)).toMatch(/ytmusic-browse-response \.background-gradient\s*\{[^}]*background-repeat:\s*no-repeat !important/)
+  })
+  it('leaves YouTube Music\'s own theme alone', () => {
+    expect(themeCss(BUILT_IN_THEMES.find((t) => t.original)!)).toBe('')
+  })
+  it("doesn't paint over the album-art background", () => {
+    expect(artBackgroundCss('https://example.com/a.jpg')).toMatch(/ytmusic-browse-response \.background-gradient\s*\{[^}]*background-image:\s*none !important/)
+  })
+})
