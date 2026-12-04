@@ -124,5 +124,10 @@
     "type": "git",
     "url": "https://github.com/roderio/youputdesk.git"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "tar": "^8.1.2",
+    "minimatch@^9": "^11.0.10",
+    "minimatch@^10": "^11.0.10"
+  }
 }
