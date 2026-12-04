@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { artBackgroundCss, BUILT_IN_THEMES, isTheme, safeColor, themeCss } from '../src/shared/themes'
+import { artBackgroundCss, BUILT_IN_THEMES, isTheme, PAGE_MOTION_CSS, safeColor, themeCss, wantsPageMotion } from '../src/shared/themes'
+import { DEFAULT_SETTINGS, withDefaults, type Settings } from '../src/shared/settings'
 
 const midnight = BUILT_IN_THEMES.find((t) => t.id === 'midnight')!
 
@@ -37,5 +38,40 @@ describe('safeColor / isTheme', () => {
   })
   it('strips quotes from the art URL', () => {
     expect(artBackgroundCss('https://a/b"); x: y; ("')).not.toContain('");')
+  })
+})
+
+describe('the browse-page gradient', () => {
+  // YouTube Music sizes it to half the screen and lets it repeat: invisible on its own black, dark bands on a theme.
+  it('stops repeating under a theme', () => {
+    const midnight = BUILT_IN_THEMES.find((t) => t.id === 'midnight')!
+    expect(themeCss(midnight)).toMatch(/ytmusic-browse-response \.background-gradient\s*\{[^}]*background-repeat:\s*no-repeat !important/)
+  })
+  it('leaves YouTube Music\'s own theme alone', () => {
+    expect(themeCss(BUILT_IN_THEMES.find((t) => t.original)!)).toBe('')
+  })
+  it("doesn't paint over the album-art background", () => {
+    expect(artBackgroundCss('https://example.com/a.jpg')).toMatch(/ytmusic-browse-response \.background-gradient\s*\{[^}]*background-image:\s*none !important/)
+  })
+})
+
+describe('page motion', () => {
+  const s = (ui: Partial<Settings['ui']>, a11y: Partial<Settings['accessibility']> = {}) =>
+    withDefaults(DEFAULT_SETTINGS, { ui, accessibility: a11y })
+  it('is on by default and off in Performance mode or with Reduce motion', () => {
+    expect(wantsPageMotion(s({}))).toBe(true)
+    expect(wantsPageMotion(s({ performanceMode: true }))).toBe(false)
+    expect(wantsPageMotion(s({}, { reduceMotion: true }))).toBe(false)
+  })
+  it('only animates transform and opacity, so it stays on the compositor', () => {
+    const frames = [...PAGE_MOTION_CSS.matchAll(/@keyframes[^{]+\{([\s\S]*?\})\s*\}/g)].map((m) => m[1])
+    expect(frames.length).toBeGreaterThan(0)
+    for (const f of frames) {
+      for (const [, prop] of f.matchAll(/([a-z-]+)\s*:/g)) expect(['opacity', 'transform']).toContain(prop)
+    }
+  })
+  it('targets the page sections and the cover cards', () => {
+    expect(PAGE_MOTION_CSS).toContain('ytmusic-section-list-renderer')
+    expect(PAGE_MOTION_CSS).toContain('ytmusic-two-row-item-renderer')
   })
 })

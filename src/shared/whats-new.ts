@@ -35,6 +35,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       },
       {
         icon: 'sparkle',
+        title: 'Gentle motion',
+        text: 'Sections rise in as a page opens, covers lift under the pointer, and buttons give a little when pressed. Performance mode and Reduce motion turn it off.',
+      },
+      {
+        icon: 'palette',
+        title: 'Cleaner themes',
+        text: 'The dark bands that repeated down some pages under a theme are gone.',
+        panel: 'themes',
+      },
+      {
+        icon: 'sparkle',
         title: "What's new",
         text: 'This window. It shows up once after an update with new features, and anytime from Settings → Help.',
       },
