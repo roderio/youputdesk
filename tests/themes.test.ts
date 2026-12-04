@@ -47,6 +47,18 @@ describe('the browse-page gradient', () => {
     const midnight = BUILT_IN_THEMES.find((t) => t.id === 'midnight')!
     expect(themeCss(midnight)).toMatch(/ytmusic-browse-response \.background-gradient\s*\{[^}]*background-repeat:\s*no-repeat !important/)
   })
+  // It starts at a hard-coded 60% black over the page's hero image, which kept the top of every page YouTube Music's
+  // own dark grey while the theme coloured everything below it.
+  it('fades from the theme colour instead of black, so the top of a page matches the rest', () => {
+    const dynamic = BUILT_IN_THEMES.find((t) => t.dynamic)!
+    const bg = 'hsl(216 27% 6%)'
+    const css = themeCss(dynamic, { accent: 'hsl(216 45% 66%)', background: bg, surface: 'hsl(216 23% 12%)' })
+    const fade = `linear-gradient(to bottom, color-mix(in srgb, ${bg} 60%, transparent), ${bg}) !important`
+    for (const gradient of ['ytmusic-browse-response .background-gradient', 'ytmusic-immersive-carousel-shelf-renderer .background-gradient']) {
+      const rule = css.match(new RegExp(`${gradient.replace(/\./g, '\\.')}[^{]*\\{([^}]*)\\}`))?.[1] ?? ''
+      expect(rule, gradient).toContain(`background-image: ${fade}`)
+    }
+  })
   it('leaves YouTube Music\'s own theme alone', () => {
     expect(themeCss(BUILT_IN_THEMES.find((t) => t.original)!)).toBe('')
   })
