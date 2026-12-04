@@ -146,8 +146,10 @@ const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
  */
 export const PAGE_MOTION_CSS = `
 @keyframes ypd-rise { from { opacity: 0; transform: translateY(14px); } }
-/* Sections rise in as a page opens, a little staggered, and so do the ones that load while you scroll. */
-ytmusic-section-list-renderer > #contents > * { animation: ypd-rise 420ms ${EASE} both; }
+/* Sections rise in as a page opens, a little staggered, and so do the ones that load while you scroll. "backwards"
+   lets go once they're in: holding the end state kept every section on its own GPU layer, which made each frame of
+   a long playlist several times slower. */
+ytmusic-section-list-renderer > #contents > * { animation: ypd-rise 420ms ${EASE} backwards; }
 ytmusic-section-list-renderer > #contents > :nth-child(2) { animation-delay: 50ms; }
 ytmusic-section-list-renderer > #contents > :nth-child(3) { animation-delay: 100ms; }
 ytmusic-section-list-renderer > #contents > :nth-child(4) { animation-delay: 150ms; }
@@ -162,4 +164,12 @@ tp-yt-paper-icon-button, yt-button-shape button {
 }
 ytmusic-chip-cloud-chip-renderer:active, ytmusic-guide-entry-renderer:active, tp-yt-paper-icon-button:active,
 yt-button-shape button:active { transform: scale(0.96); }
+`
+
+/**
+ * YouTube Music's loading spinners, paused while they're off screen (preload/spinners.ts marks them). It leaves one
+ * spinning under lists that have finished loading, which makes the page draw a new frame continuously.
+ */
+export const SPINNER_CSS = `
+[ypd-offscreen], [ypd-offscreen] * { animation-play-state: paused !important; }
 `

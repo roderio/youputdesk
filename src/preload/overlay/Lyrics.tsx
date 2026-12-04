@@ -183,7 +183,6 @@ function Line({ line, i, active, bg }: { line: RichLine; i: number; active: Acti
   const cls = [
     line.words.length ? 'wt' : 'lt',
     now ? 'now' : i < active.line ? 'past' : '',
-    Math.abs(i - Math.max(active.line, 0)) > 2 ? 'far' : '',
     line.side === 'right' ? 'right' : '',
     bg ? 'bg' : '',
   ].filter(Boolean).join(' ')

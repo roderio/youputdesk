@@ -186,10 +186,9 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .lyrics { position: relative; flex: 1; min-height: 240px; max-height: calc(100vh - 330px); overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
 .lyrics p { padding: 6px 4px; font-weight: 600; line-height: 1.35; }
 /* "Lift": a word (or, for line-timed lyrics, the whole line) turns white and lifts as it's sung, with an accent glow. */
-.lyrics.synced p { color: rgba(255,255,255,0.32); cursor: pointer; border-radius: 10px; transform-origin: left center; transition: color 250ms, transform 260ms var(--ease), text-shadow 260ms, filter 300ms; }
+.lyrics.synced p { color: rgba(255,255,255,0.32); cursor: pointer; border-radius: 10px; transform-origin: left center; transition: color 250ms, transform 260ms var(--ease), text-shadow 260ms; }
 .lyrics.synced p:hover { color: rgba(255,255,255,0.6); }
 .lyrics.synced p.past { color: rgba(255,255,255,0.5); }
-.lyrics.synced p.far { filter: blur(1.2px); }
 .lyrics.synced p.right { text-align: right; transform-origin: right center; }
 .lyrics.synced p.bg { font-size: 0.75em; font-style: italic; padding-top: 0; }
 .lyrics.synced p.lt.now { color: #fff; transform: translateY(-2px) scale(1.03); text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -198,14 +197,14 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .lyrics.synced p.now .w.sung { color: #fff; transform: translateY(-2px); }
 .lyrics.synced p.now .w.cur { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 80%, transparent); }
 /* Performance mode and Reduce motion: only colours change. */
-:host(.perf) .lyrics.synced p, :host(.perf) .lyrics.synced .w, :host(.rm) .lyrics.synced p, :host(.rm) .lyrics.synced .w { transform: none !important; text-shadow: none !important; filter: none !important; }
+:host(.perf) .lyrics.synced p, :host(.perf) .lyrics.synced .w, :host(.rm) .lyrics.synced p, :host(.rm) .lyrics.synced .w { transform: none !important; text-shadow: none !important; }
 /* The one-time question about Unison, over the lyrics. */
 .ask-wrap { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8,8,11,0.6); backdrop-filter: blur(3px); animation: fade-in 200ms var(--ease); }
 .ask-card { max-width: 360px; padding: 18px; border-radius: var(--radius); background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 8px; }
 .ask-card h3 { font-size: 15px; }
 .ask-card p { color: var(--muted); line-height: 1.45; }
 .ask-card .actions { display: flex; gap: 8px; margin-top: 6px; }
-.lyrics p.credit, .lyrics.synced p.credit, .lyrics.synced p.credit:hover { color: var(--faint); font-size: 12px; font-weight: 500; cursor: default; transform: none; filter: none; text-shadow: none; margin-top: 24px; }
+.lyrics p.credit, .lyrics.synced p.credit, .lyrics.synced p.credit:hover { color: var(--faint); font-size: 12px; font-weight: 500; cursor: default; transform: none; text-shadow: none; margin-top: 24px; }
 .credit .link { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
 .credit .link:hover { color: var(--text); }
 .lyrics.plain p { color: rgba(255,255,255,0.85); font-weight: 500; padding: 2px 4px; }
@@ -300,14 +299,22 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .feature-text { color: var(--muted); font-size: 12.5px; flex: 1; }
 .modal.whats-new { width: min(600px, 100%); }
 .whats-new .welcome-head > div { flex: 1; }
-.notes h3 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 18px 0 8px; }
-.notes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.note { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--raise); animation: modal-in 360ms var(--ease) both; }
-.note:nth-child(2) { animation-delay: 60ms; }
-.note:nth-child(3) { animation-delay: 120ms; }
-.note:nth-child(n+4) { animation-delay: 180ms; }
-.note-body { flex: 1; display: flex; flex-direction: column; gap: 3px; }
-.note .feature-title { margin-top: 0; }
+/* The header and buttons stay put; the history between them scrolls, with each version's heading pinned on top. */
+.modal.whats-new { display: flex; flex-direction: column; overflow: hidden; }
+.wn-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -10px; padding: 0 10px 4px; scrollbar-width: thin; }
+.wn-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.wn-version h3 { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 0 8px; background: var(--bg-solid); font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.wn-version:first-child h3 { padding-top: 0; }
+.wn-pill { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; letter-spacing: 0.04em; color: var(--muted); background: var(--raise-2); }
+.wn-pill.new { color: #0b0b0b; background: var(--accent); }
+.wn-version ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wn-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--raise); animation: modal-in 360ms var(--ease) backwards; }
+.wn-item:nth-child(2) { animation-delay: 60ms; }
+.wn-item:nth-child(n+3) { animation-delay: 120ms; }
+.wn-body { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.wn-item .feature-title { margin-top: 0; }
+.wn-divider { display: flex; align-items: center; gap: 12px; margin: 24px 0 4px; font-size: 12px; color: var(--faint); }
+.wn-divider::before, .wn-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .modal-foot .link { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; font-size: 12.5px; }
 .modal-foot .link:hover { color: var(--text); }
 .cheat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; }

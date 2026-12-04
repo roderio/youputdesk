@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { ACTION_IDS, ACTIONS } from '../../shared/shortcuts'
 import { privacyChoices } from '../../shared/settings'
-import { notesToShow, RELEASE_NOTES } from '../../shared/whats-new'
+import { notesHistory, RELEASE_NOTES, type ReleaseNote } from '../../shared/whats-new'
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
 import { getState, openPanel, setState, updateSettings, useUi, type Panel } from '../store'
@@ -110,16 +110,48 @@ export function Welcome() {
   )
 }
 
-/** What changed in this update, shown once after it, and anytime from Settings → Help. */
+/** One version in the What's new history. */
+function VersionNotes({ note, isNew, onShow }: { note: ReleaseNote; isNew: boolean; onShow: (panel: Panel) => void }) {
+  return (
+    <section class="wn-version">
+      <h3>
+        Version {note.version}
+        {isNew && <span class="wn-pill new">New</span>}
+        {note.fixes && <span class="wn-pill">Fixes</span>}
+      </h3>
+      <ul>
+        {note.items.map((item) => (
+          <li key={item.title} class="wn-item">
+            <span class="feature-icon"><Icon name={item.icon} size={20} /></span>
+            <div class="wn-body">
+              <span class="feature-title">{item.title}</span>
+              <span class="feature-text">{item.text}</span>
+            </div>
+            {item.panel && <Button onClick={() => onShow(item.panel!)}>Show me</Button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * What changed: everything since the version someone had before, marked new, then the earlier versions, in one
+ * scrolling list. Shown once after an update with new features, and anytime from Settings → Help.
+ */
 export function WhatsNew() {
   const version = useUi((s) => s.version)
-  // Read once, so marking the notes seen doesn't swap them out while the window is open.
-  const [notes] = useState(() => notesToShow(RELEASE_NOTES, version, getState().settings.onboarding.notesSeen))
+  // Read once, so marking the notes seen doesn't change the list while the window is open.
+  const [{ seen, fresh, earlier }] = useState(() => {
+    const seen = getState().settings.onboarding.notesSeen
+    return { seen, ...notesHistory(RELEASE_NOTES, version, seen) }
+  })
   const close = (panel?: Panel) => {
     updateSettings('onboarding', { notesSeen: version })
     setState({ whatsNew: false })
     if (panel) openPanel(panel)
   }
+  const since = fresh.length > 0 && seen && seen !== version ? `Everything new since version ${seen}` : `YouputDesk ${version}`
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="modal whats-new" role="dialog" aria-label="What's new in YouputDesk">
@@ -127,27 +159,15 @@ export function WhatsNew() {
           <span class="welcome-badge"><Icon name="sparkle" size={22} /></span>
           <div>
             <h2>What's new</h2>
-            <p>YouputDesk {version}</p>
+            <p>{since}</p>
           </div>
-          <IconButton icon="close" label="Close (Esc)" onClick={() => close()} class="whats-new-close" />
+          <IconButton icon="close" label="Close (Esc)" onClick={() => close()} />
         </div>
-        {notes.map((note, i) => (
-          <section key={note.version} class="notes">
-            {(notes.length > 1 || i > 0) && <h3>Version {note.version}</h3>}
-            <ul>
-              {note.items.map((item) => (
-                <li key={item.title} class="note">
-                  <span class="feature-icon"><Icon name={item.icon} size={20} /></span>
-                  <div class="note-body">
-                    <span class="feature-title">{item.title}</span>
-                    <span class="feature-text">{item.text}</span>
-                  </div>
-                  {item.panel && <Button onClick={() => close(item.panel)}>Show me</Button>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <div class="wn-scroll" tabIndex={0} aria-label="Release history">
+          {fresh.map((note) => <VersionNotes key={note.version} note={note} isNew onShow={close} />)}
+          {fresh.length > 0 && earlier.length > 0 && <div class="wn-divider">Earlier versions</div>}
+          {earlier.map((note) => <VersionNotes key={note.version} note={note} isNew={false} onShow={close} />)}
+        </div>
         <div class="modal-foot">
           <button type="button" class="link" onClick={() => ipcRenderer.send(IPC.appAction, 'releaseNotes')}>Full release notes on GitHub</button>
           <Button primary onClick={() => close()}>Got it</Button>
