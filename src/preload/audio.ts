@@ -1,13 +1,16 @@
 /**
  * Audio engine. YouTube's <video> element is routed through Web Audio:
  *
- *   source → preamp → 10 × EQ band → bass shelf → [loudness compressor → makeup] → limiter → analyser → speakers
+ *   source → preamp → 10 × EQ band → bass shelf → [loudness compressor → makeup] → limiter → fader → analyser → speakers
+ *                                                                                           ↘ meter
  *
- * When the EQ is off the chain is skipped (source → analyser → speakers) so audio is untouched.
- * The limiter only acts near 0 dBFS, so boosting bands can't clip.
+ * When the EQ is off the chain is skipped (source → fader → analyser → speakers) so audio is untouched.
+ * The limiter only acts near 0 dBFS, so boosting bands can't clip. The fader does the fades between songs
+ * (see transitions.ts); the meter listens before it, so it hears the song rather than our fade.
  */
 import { BANDS } from '../shared/eq'
 import type { Settings } from '../shared/settings'
+import { rmsDb } from '../shared/transitions'
 
 const SMOOTHING = 0.03 // seconds; avoids zipper noise/clicks when sliders move
 const dbToGain = (db: number): number => 10 ** (db / 20)
@@ -28,6 +31,10 @@ export class AudioEngine {
   private readonly leveller = this.ctx.createDynamicsCompressor()
   private readonly makeup = this.ctx.createGain()
   private readonly limiter = this.ctx.createDynamicsCompressor()
+  private readonly fader = this.ctx.createGain()
+  private readonly meter = this.ctx.createAnalyser()
+  private readonly samples: Float32Array<ArrayBuffer>
+  private fade = 1
   readonly analyser = this.ctx.createAnalyser()
   private routed: { enabled: boolean; normalize: boolean } | null = null
 
@@ -48,6 +55,22 @@ export class AudioEngine {
     this.limiter.release.value = 0.1
     this.analyser.fftSize = 256
     this.analyser.smoothingTimeConstant = 0.75
+    // About 40 ms of audio per reading.
+    this.meter.fftSize = 2048
+    this.samples = new Float32Array(this.meter.fftSize)
+  }
+
+  /** Fade the output to `gain` (0–1). The tiny glide keeps steps from clicking. */
+  setFade(gain: number): void {
+    if (Math.abs(gain - this.fade) < 0.002) return
+    this.fade = gain
+    this.fader.gain.setTargetAtTime(gain, this.ctx.currentTime, SMOOTHING)
+  }
+
+  /** The music's level right now, in dBFS, before our fade. */
+  level(): number {
+    this.meter.getFloatTimeDomainData(this.samples)
+    return rmsDb(this.samples)
   }
 
   /** Hook a media element. Safe to call repeatedly; YTM sometimes swaps its <video>. */
@@ -82,13 +105,14 @@ export class AudioEngine {
     if (this.routed?.enabled === enabled && this.routed.normalize === normalize) return
     this.routed = { enabled, normalize }
 
-    const nodes: AudioNode[] = [this.source, this.preamp, ...this.bands, this.bass, this.leveller, this.makeup, this.limiter, this.analyser]
+    const nodes: AudioNode[] = [this.source, this.preamp, ...this.bands, this.bass, this.leveller, this.makeup, this.limiter, this.fader, this.analyser]
     for (const n of nodes) n.disconnect()
 
     const chain: AudioNode[] = enabled
-      ? [this.source, this.preamp, ...this.bands, this.bass, ...(normalize ? [this.leveller, this.makeup] : []), this.limiter, this.analyser]
-      : [this.source, this.analyser]
+      ? [this.source, this.preamp, ...this.bands, this.bass, ...(normalize ? [this.leveller, this.makeup] : []), this.limiter, this.fader, this.analyser]
+      : [this.source, this.fader, this.analyser]
     for (let i = 0; i < chain.length - 1; i++) chain[i].connect(chain[i + 1])
+    chain[chain.length - 3].connect(this.meter)
     this.analyser.connect(this.ctx.destination)
   }
 }

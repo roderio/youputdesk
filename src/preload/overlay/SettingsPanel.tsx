@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 import { useState } from 'preact/hooks'
 import { IPC } from '../../shared/ipc'
-import { UI_SCALES } from '../../shared/settings'
+import { FADE_SECONDS, UI_SCALES } from '../../shared/settings'
 import { notificationsHelp } from '../../shared/platform'
 import { playChime } from '../chime'
 import { setState, updateSettings, useUi } from '../store'
@@ -11,12 +11,30 @@ import { Button, Keys, Row, Section, Switch } from './ui'
 export function SettingsPanel() {
   const s = useUi((x) => x.settings)
   const a11y = s.accessibility
+  const play = s.playback
   const discord = useUi((x) => x.discord)
   const version = useUi((x) => x.version)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   return (
     <div class="panel-body settings">
+      <Section title="Playback">
+        <Row icon="play" title="Smooth transitions" hint="When one song leads into the next, the first fades out and the next fades in. Skipping a song stays instant">
+          <Switch checked={play.smoothTransitions} label="Smooth transitions" onChange={(smoothTransitions) => updateSettings('playback', { smoothTransitions })} />
+        </Row>
+        {play.smoothTransitions && (
+          <Row icon="volume" title="Fade length">
+            <span class="value">{play.fadeSeconds} s</span>
+            <input type="range" class="hslider" min={FADE_SECONDS.min} max={FADE_SECONDS.max} step={1} value={play.fadeSeconds} aria-label="Fade length"
+              aria-valuetext={`${play.fadeSeconds} seconds`}
+              onInput={(e) => updateSettings('playback', { fadeSeconds: Number((e.target as HTMLInputElement).value) })} />
+          </Row>
+        )}
+        <Row icon="next" title="Skip silence at the end" hint="Moves on as soon as a song has gone quiet in its last seconds, instead of playing the silence">
+          <Switch checked={play.skipSilence} label="Skip silence at the end" onChange={(skipSilence) => updateSettings('playback', { skipSilence })} />
+        </Row>
+      </Section>
+
       <Section title="Notifications">
         <Row icon="bell" title="Ad alerts" hint={<>Banner and desktop notification when an ad plays, with a skip shortcut (<Keys accelerator={s.shortcuts.skipAd.accelerator} muted />)</>}>
           <Switch checked={s.notifications.ads} label="Ad alerts" onChange={(ads) => updateSettings('notifications', { ads })} />

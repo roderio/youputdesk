@@ -17,6 +17,7 @@ import { mountOverlay, shadowRoots } from './overlay/mount'
 import { readPlayer, videoElement } from './page'
 import { getState, initState, receiveSettings, setState, subscribe, updateSettings } from './store'
 import { setupTheme } from './theme'
+import { setupTransitions } from './transitions'
 import { syncVolume } from './volume'
 
 const POLL_MS = 1000
@@ -128,6 +129,7 @@ async function start(): Promise<void> {
       chime(ad)
     })
     startPlayerLoop()
+    setupTransitions()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
   }
