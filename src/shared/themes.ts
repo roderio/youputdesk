@@ -93,8 +93,16 @@ tp-yt-paper-dialog, ytmusic-menu-popup-renderer, tp-yt-paper-listbox {
 #player-bar-background, ytmusic-miniplayer, ytmusic-search-box #input-box,
 ytmusic-search-box .search-box { background-color: ${surface} !important; }
 ytmusic-menu-popup-renderer, tp-yt-paper-listbox { background-color: ${surface} !important; }
-/* YouTube Music's browse-page gradient is half a screen tall and repeats: invisible on its black, bands on ours. */
-ytmusic-browse-response .background-gradient { background-repeat: no-repeat !important; }
+/* YouTube Music's browse-page gradient is half a screen tall and repeats: invisible on its black, bands on ours.
+   It also starts at a fixed 60% black over the page's hero image, which kept the top of every page YouTube Music's
+   own dark grey. Start it from the theme colour instead, so the hero image fades into the theme like the rest. */
+ytmusic-browse-response .background-gradient {
+  background-repeat: no-repeat !important;
+  background-image: linear-gradient(to bottom, color-mix(in srgb, ${bg} 60%, transparent), ${bg}) !important;
+}
+ytmusic-immersive-carousel-shelf-renderer .background-gradient {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, ${bg} 60%, transparent), ${bg}) !important;
+}
 ::selection { background: ${accent}; color: #000; }
 ${font ? `ytmusic-app, ytmusic-app * { font-family: "${font}", "YouTube Sans", Roboto, sans-serif !important; }` : ''}
 ${radius !== undefined ? `
