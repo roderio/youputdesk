@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { IPC, type LyricsQuery, type LyricsResult, type PlayerState, type UnisonLyrics } from '../../shared/ipc'
 import { parseLrc } from '../../shared/lrc'
 import { stripTimestamps } from '../../shared/lyrics-match'
-import { lineIndexAt, lrcToRich, wordIndexAt, type RichLine, type RichLyrics, type RichWord } from '../../shared/rich'
+import { lineIndexAt, lrcToRich, lyricsScrollTop, wordIndexAt, type RichLine, type RichLyrics, type RichWord } from '../../shared/rich'
 import { SEL } from '../../shared/selectors'
 import { parseTtml, xmlParser } from '../../shared/ttml'
 import { needsUnisonQuestion } from '../../shared/settings'
@@ -229,8 +229,9 @@ function LyricsBody({ big }: { big?: boolean }) {
   useEffect(() => {
     const box = scroller.current
     const el = box?.querySelector<HTMLElement>(`[data-i="${active.line}"]`)
-    if (!box || !el) return
-    box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2, behavior: still ? 'auto' : 'smooth' })
+    if (!box || (!el && active.line >= 0)) return
+    const top = lyricsScrollTop({ line: active.line, top: el?.offsetTop ?? 0, height: el?.offsetHeight ?? 0, box: box.clientHeight })
+    box.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
   }, [active.line])
 
   if (player?.ad) return <div class="lyrics-empty"><Icon name="info" size={28} /><p>Lyrics will appear after the ad.</p></div>
@@ -293,7 +294,6 @@ function LyricsBody({ big }: { big?: boolean }) {
   return (
     <>
       <div class={`lyrics synced ${big ? 'big' : ''}`} style={{ fontSize }} ref={scroller}>
-        <div class="lyrics-pad" />
         {rich!.lines.map((l, i) => (
           <Fragment key={i}>
             <Line line={l} i={i} active={active} />

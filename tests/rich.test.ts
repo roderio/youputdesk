@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseLrc } from '../src/shared/lrc'
-import { lineIndexAt, lrcToRich, wordIndexAt, type RichLine } from '../src/shared/rich'
+import { lineIndexAt, lrcToRich, lyricsScrollTop, wordIndexAt, type RichLine } from '../src/shared/rich'
 
 const line = (begin: number, words: [string, number, number][]): RichLine => ({
   begin, end: words.at(-1)![2], side: 'left', text: words.map((w) => w[0]).join(' '),
@@ -35,5 +35,20 @@ describe('lrcToRich', () => {
     const r = lrcToRich(parseLrc('[00:01.00] one\n[00:04.00] two'))
     expect(r.wordTimed).toBe(false)
     expect(r.lines.map((l) => [l.begin, l.end, l.text, l.words.length, l.side])).toEqual([[1, 4, 'one', 0, 'left'], [4, 9, 'two', 0, 'left']])
+  })
+})
+
+describe('lyricsScrollTop', () => {
+  // The panel used to start with a blank strip a third of its height, so the first line could be centred. Now the
+  // lyrics start at the top, and only lines far enough down are brought to the middle.
+  it('keeps the first lines where they are instead of leaving a gap above them', () => {
+    expect(lyricsScrollTop({ line: 0, top: 0, height: 30, box: 400 })).toBe(0)
+    expect(lyricsScrollTop({ line: 2, top: 80, height: 30, box: 400 })).toBe(0)
+  })
+  it('centres a line further down', () => {
+    expect(lyricsScrollTop({ line: 20, top: 900, height: 30, box: 400 })).toBe(715)
+  })
+  it('goes back to the top before the first line, as when a song restarts', () => {
+    expect(lyricsScrollTop({ line: -1, top: 900, height: 30, box: 400 })).toBe(0)
   })
 })
