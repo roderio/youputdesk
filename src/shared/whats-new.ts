@@ -1,12 +1,15 @@
 /**
  * What's new: the notes the app shows once after an update, and anytime from Settings → Help.
  *
- * When cutting a release with new features, add an entry for its version at the top. A version without an entry
- * (a small fix) shows nothing. Keep each item to a sentence or two, about what people notice, not how it works.
+ * When cutting a release, add an entry for its version at the top. Mark a release of small fixes with `fixes: true`:
+ * it joins the history but doesn't open the window by itself. A version without an entry shows nothing.
+ * Keep each item to a sentence or two, about what people notice, not how it works.
  */
 
 export interface ReleaseNote {
   version: string
+  /** Only small fixes: listed in the history, but doesn't open the window on its own. */
+  fixes?: boolean
   items: {
     /** One of the overlay's icon names. */
     icon: string
@@ -18,6 +21,51 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.5.3',
+    items: [
+      {
+        icon: 'bolt',
+        title: 'Faster long pages',
+        text: 'Playlists and other long pages scroll smoothly again, and panels stay quick on them. YouTube Music kept hidden loading spinners turning, which made the page redraw all the time; YouputDesk now pauses them while they’re out of sight.',
+      },
+      {
+        icon: 'lyrics',
+        title: 'Sharper lyrics',
+        text: 'Synced lyrics no longer blur the lines away from the one being sung.',
+        panel: 'lyrics',
+      },
+      {
+        icon: 'note',
+        title: 'Your update history',
+        text: 'This window now lists everything since the version you had before, with earlier versions below.',
+      },
+    ],
+  },
+  {
+    version: '0.5.2',
+    fixes: true,
+    items: [
+      {
+        icon: 'sparkle',
+        title: 'Album art background fills the page',
+        text: 'With Album art background on, the home page’s own header picture no longer covers the top of it.',
+        panel: 'themes',
+      },
+    ],
+  },
+  {
+    version: '0.5.1',
+    fixes: true,
+    items: [
+      {
+        icon: 'palette',
+        title: 'Themes reach the top of the page',
+        text: 'With a theme on, the top of the home, artist and album pages takes the theme colour too.',
+        panel: 'themes',
+      },
+    ],
+  },
   {
     version: '0.5.0',
     items: [
@@ -63,7 +111,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       {
         icon: 'lyrics',
         title: 'Smoother line-by-line lyrics',
-        text: 'The line being sung lifts and glows, and lines far from it soften.',
+        text: 'The line being sung lifts and glows.',
         panel: 'lyrics',
       },
     ],
@@ -100,8 +148,17 @@ export function unseenNotes(notes: ReleaseNote[], current: string, seen: string)
   return notes.filter((n) => compareVersions(n.version, seen) > 0 && compareVersions(n.version, current) <= 0)
 }
 
-/** What the window shows: the unseen notes, or when opened again later, every version up to this one. */
-export function notesToShow(notes: ReleaseNote[], current: string, seen: string): ReleaseNote[] {
-  const unseen = unseenNotes(notes, current, seen)
-  return unseen.length ? unseen : notes.filter((n) => compareVersions(n.version, current) <= 0)
+/** Whether to open the window at launch: something new since the version last seen, beyond small fixes. */
+export function shouldShowNotes(notes: ReleaseNote[], current: string, seen: string): boolean {
+  return unseenNotes(notes, current, seen).some((n) => !n.fixes)
+}
+
+/**
+ * The window's history, newest first: `fresh` is everything since the version someone had before (shown as new),
+ * `earlier` the versions before that. Opened again later, nothing is fresh and it's all history.
+ */
+export function notesHistory(notes: ReleaseNote[], current: string, seen: string): { fresh: ReleaseNote[]; earlier: ReleaseNote[] } {
+  const upToNow = notes.filter((n) => compareVersions(n.version, current) <= 0)
+  const fresh = unseenNotes(notes, current, seen)
+  return { fresh, earlier: upToNow.filter((n) => !fresh.includes(n)) }
 }

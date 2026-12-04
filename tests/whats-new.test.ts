@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { compareVersions, notesToShow, RELEASE_NOTES, unseenNotes, type ReleaseNote } from '../src/shared/whats-new'
+import { compareVersions, notesHistory, RELEASE_NOTES, shouldShowNotes, unseenNotes, type ReleaseNote } from '../src/shared/whats-new'
 
-const note = (version: string): ReleaseNote => ({ version, items: [{ icon: 'sparkle', title: version, text: '' }] })
+const note = (version: string, fixes = false): ReleaseNote => ({ version, fixes, items: [{ icon: 'sparkle', title: version, text: '' }] })
 const NOTES = [note('0.6.0'), note('0.5.0'), note('0.4.0')]
 
 describe('compareVersions', () => {
@@ -31,12 +31,37 @@ describe('unseenNotes', () => {
   })
 })
 
-describe('notesToShow', () => {
-  it('shows the unseen notes when there are any', () => {
-    expect(notesToShow(NOTES, '0.6.0', '0.5.0').map((n) => n.version)).toEqual(['0.6.0'])
+describe('shouldShowNotes', () => {
+  const notes = [note('0.6.1', true), note('0.6.0'), note('0.5.1', true), note('0.5.0')]
+  it('opens after an update with new features', () => {
+    expect(shouldShowNotes(notes, '0.6.0', '0.5.0')).toBe(true)
   })
-  it('shows the history up to this version when opened again later', () => {
-    expect(notesToShow(NOTES, '0.5.0', '0.5.0').map((n) => n.version)).toEqual(['0.5.0', '0.4.0'])
+  it('stays closed after an update with only fixes', () => {
+    expect(shouldShowNotes(notes, '0.6.1', '0.6.0')).toBe(false)
+  })
+  it('opens when fixes and features piled up since the last update', () => {
+    expect(shouldShowNotes(notes, '0.6.1', '0.5.0')).toBe(true)
+  })
+  it('stays closed once this version has been seen', () => {
+    expect(shouldShowNotes(notes, '0.6.1', '0.6.1')).toBe(false)
+  })
+})
+
+describe('notesHistory', () => {
+  const notes = [note('0.6.1', true), note('0.6.0'), note('0.5.1', true), note('0.5.0'), note('0.4.0')]
+  const versions = (list: ReleaseNote[]) => list.map((n) => n.version)
+  it('lists everything since the old version as new, and the rest as earlier', () => {
+    const { fresh, earlier } = notesHistory(notes, '0.6.1', '0.5.0')
+    expect(versions(fresh)).toEqual(['0.6.1', '0.6.0', '0.5.1'])
+    expect(versions(earlier)).toEqual(['0.5.0', '0.4.0'])
+  })
+  it('shows the whole history, none of it new, when opened again later', () => {
+    const { fresh, earlier } = notesHistory(notes, '0.6.1', '0.6.1')
+    expect(fresh).toEqual([])
+    expect(versions(earlier)).toEqual(['0.6.1', '0.6.0', '0.5.1', '0.5.0', '0.4.0'])
+  })
+  it('never lists versions newer than the one running', () => {
+    expect(versions(notesHistory(notes, '0.6.0', '0.5.0').fresh)).toEqual(['0.6.0', '0.5.1'])
   })
 })
 

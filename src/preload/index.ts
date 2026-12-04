@@ -8,7 +8,7 @@ import { IPC, type DiscordStatus, type PlayerState } from '../shared/ipc'
 import type { Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
 import type { Palette } from '../shared/themes'
-import { RELEASE_NOTES, unseenNotes } from '../shared/whats-new'
+import { RELEASE_NOTES, shouldShowNotes } from '../shared/whats-new'
 import { runAction, type Command } from './actions'
 import { skipLog, watchAds } from './ads'
 import { audio, AudioEngine } from './audio'
@@ -19,6 +19,7 @@ import { readPlayer, videoElement } from './page'
 import { getState, initState, receiveSettings, setState, subscribe, updateSettings } from './store'
 import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
+import { pauseOffscreenSpinners } from './spinners'
 import { syncVolume } from './volume'
 
 const POLL_MS = 1000
@@ -135,10 +136,11 @@ async function start(): Promise<void> {
     })
     startPlayerLoop()
     setupTransitions()
+    pauseOffscreenSpinners()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
     // After an update with new features, say what's new, once.
-    else if (settings.privacy.consented && unseenNotes(RELEASE_NOTES, info.version, settings.onboarding.notesSeen).length) {
+    else if (settings.privacy.consented && shouldShowNotes(RELEASE_NOTES, info.version, settings.onboarding.notesSeen)) {
       setTimeout(() => setState({ whatsNew: true }), 1500)
     }
   }

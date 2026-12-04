@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { artBackgroundCss, BUILT_IN_THEMES, isTheme, PAGE_MOTION_CSS, safeColor, themeCss, wantsPageMotion } from '../src/shared/themes'
+import { artBackgroundCss, BUILT_IN_THEMES, isTheme, PAGE_MOTION_CSS, safeColor, SPINNER_CSS, themeCss, wantsPageMotion } from '../src/shared/themes'
 import { DEFAULT_SETTINGS, withDefaults, type Settings } from '../src/shared/settings'
 
 const midnight = BUILT_IN_THEMES.find((t) => t.id === 'midnight')!
@@ -90,5 +90,23 @@ describe('page motion', () => {
   it('targets the page sections and the cover cards', () => {
     expect(PAGE_MOTION_CSS).toContain('ytmusic-section-list-renderer')
     expect(PAGE_MOTION_CSS).toContain('ytmusic-two-row-item-renderer')
+  })
+  // Holding the end state ("both" / "forwards") kept every section, a 100-song list included, on its own GPU layer
+  // for as long as the page was open, which made each frame of a playlist page cost 3.4 times as much.
+  it('lets go of the sections once they have risen in', () => {
+    const fills = [...PAGE_MOTION_CSS.matchAll(/animation:\s*ypd-rise[^;]*;/g)].map((m) => m[0])
+    expect(fills.length).toBeGreaterThan(0)
+    for (const f of fills) {
+      expect(f).toContain('backwards')
+      expect(f).not.toMatch(/\b(both|forwards)\b/)
+    }
+  })
+})
+
+describe('offscreen spinners', () => {
+  // YouTube Music leaves a loading spinner spinning under finished lists, which redraws the page all the time.
+  it('pauses the animations of a spinner marked as off screen', () => {
+    expect(SPINNER_CSS).toMatch(/\[ypd-offscreen\][^{]*\{[^}]*animation-play-state:\s*paused !important/)
+    expect(SPINNER_CSS).toMatch(/\[ypd-offscreen\] \*/)
   })
 })
