@@ -62,6 +62,11 @@ describe('the browse-page gradient', () => {
   it('leaves YouTube Music\'s own theme alone', () => {
     expect(themeCss(BUILT_IN_THEMES.find((t) => t.original)!)).toBe('')
   })
+  // Home's decorative header picture used to be faded out by that gradient. Without it, it sat on top of the album
+  // art with a hard edge, so the top of the page showed a different background from the rest.
+  it('hides the home page header picture behind the album-art background', () => {
+    expect(artBackgroundCss('https://example.com/a.jpg')).toMatch(/ytmusic-browse-response \.immersive-background\s*\{[^}]*display:\s*none !important/)
+  })
   it("doesn't paint over the album-art background", () => {
     expect(artBackgroundCss('https://example.com/a.jpg')).toMatch(/ytmusic-browse-response \.background-gradient\s*\{[^}]*background-image:\s*none !important/)
   })
