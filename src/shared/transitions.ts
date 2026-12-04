@@ -6,8 +6,6 @@
  * Everything here is a pure function of the player's position, so pausing, seeking and repeat just work.
  */
 
-/** How long a song fades in after one song led into it on its own. */
-export const FADE_IN_S = 1
 /** A song counts as silent this far below its usual level. */
 const SILENCE_DB = 30
 /** Readings this quiet say nothing about the song's usual level (silence, or a muted player). */
@@ -25,11 +23,13 @@ const known = (duration: number): boolean => Number.isFinite(duration) && durati
 const curve = (x: number): number => clamp01(x) ** 2
 
 /** Volume factor (0–1) for this moment of the song. */
-export function transitionGain({ position, duration, fadeSeconds, fadingIn }: {
+export function transitionGain({ position, duration, fadeSeconds, fadeInSeconds, fadingIn }: {
   position: number
   duration: number
   /** 0 turns the fade-out off. */
   fadeSeconds: number
+  /** 0 starts the next song at full volume. */
+  fadeInSeconds: number
   /** The song started because the one before it ended, so it fades in. */
   fadingIn: boolean
 }): number {
@@ -39,7 +39,7 @@ export function transitionGain({ position, duration, fadeSeconds, fadingIn }: {
     const fade = Math.min(fadeSeconds, duration / 4)
     gain = curve((duration - position) / fade)
   }
-  if (fadingIn) gain = Math.min(gain, curve(position / FADE_IN_S))
+  if (fadingIn && fadeInSeconds > 0) gain = Math.min(gain, curve(position / fadeInSeconds))
   return gain
 }
 

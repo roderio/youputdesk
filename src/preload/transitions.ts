@@ -30,7 +30,7 @@ export function setupTransitions(): void {
     const engine = audio.engine
     const video = engine?.attached
     if (!engine || !video) return
-    const { smoothTransitions, fadeSeconds, skipSilence } = getState().settings.playback
+    const { smoothTransitions, fadeSeconds, fadeInSeconds, skipSilence } = getState().settings.playback
     if (!smoothTransitions && !skipSilence) {
       engine.setFade(1)
       holdUntil = 0
@@ -59,8 +59,8 @@ export function setupTransitions(): void {
     const now = performance.now()
     if (holdUntil > now) return
     holdUntil = 0
-    engine.setFade(transitionGain({ position, duration, fadeSeconds: smoothTransitions ? fadeSeconds : 0, fadingIn }))
-    if (fadingIn && position > 2) fadingIn = false
+    engine.setFade(transitionGain({ position, duration, fadeSeconds: smoothTransitions ? fadeSeconds : 0, fadeInSeconds, fadingIn }))
+    if (fadingIn && position > fadeInSeconds + 1) fadingIn = false
 
     const listening = skipSilence && !skipped && !getState().ad.active && !video.paused && !video.seeking && !video.muted && video.volume > 0
     if (!listening) {

@@ -22,6 +22,8 @@ export interface UiState {
   fullLyrics: boolean
   cheatSheet: boolean
   welcome: boolean
+  /** The What's new window is open. */
+  whatsNew: boolean
   toasts: Toast[]
   failedShortcuts: ActionId[]
   discord: DiscordStatus

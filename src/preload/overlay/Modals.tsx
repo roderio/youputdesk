@@ -1,6 +1,9 @@
 import { useState } from 'preact/hooks'
 import { ACTION_IDS, ACTIONS } from '../../shared/shortcuts'
 import { privacyChoices } from '../../shared/settings'
+import { notesToShow, RELEASE_NOTES } from '../../shared/whats-new'
+import { ipcRenderer } from 'electron'
+import { IPC } from '../../shared/ipc'
 import { getState, openPanel, setState, updateSettings, useUi, type Panel } from '../store'
 import { Icon, type IconName } from './icons'
 import { Button, IconButton, Keys, Row, Section, Switch } from './ui'
@@ -101,6 +104,53 @@ export function Welcome() {
         <div class="modal-foot">
           <span class="hint">Press <Keys accelerator={bindings.cheatSheet.accelerator} muted /> anytime to see every shortcut.</span>
           <Button primary onClick={() => finish()}>Start listening</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** What changed in this update, shown once after it, and anytime from Settings → Help. */
+export function WhatsNew() {
+  const version = useUi((s) => s.version)
+  // Read once, so marking the notes seen doesn't swap them out while the window is open.
+  const [notes] = useState(() => notesToShow(RELEASE_NOTES, version, getState().settings.onboarding.notesSeen))
+  const close = (panel?: Panel) => {
+    updateSettings('onboarding', { notesSeen: version })
+    setState({ whatsNew: false })
+    if (panel) openPanel(panel)
+  }
+  return (
+    <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div class="modal whats-new" role="dialog" aria-label="What's new in YouputDesk">
+        <div class="welcome-head">
+          <span class="welcome-badge"><Icon name="sparkle" size={22} /></span>
+          <div>
+            <h2>What's new</h2>
+            <p>YouputDesk {version}</p>
+          </div>
+          <IconButton icon="close" label="Close (Esc)" onClick={() => close()} class="whats-new-close" />
+        </div>
+        {notes.map((note, i) => (
+          <section key={note.version} class="notes">
+            {(notes.length > 1 || i > 0) && <h3>Version {note.version}</h3>}
+            <ul>
+              {note.items.map((item) => (
+                <li key={item.title} class="note">
+                  <span class="feature-icon"><Icon name={item.icon} size={20} /></span>
+                  <div class="note-body">
+                    <span class="feature-title">{item.title}</span>
+                    <span class="feature-text">{item.text}</span>
+                  </div>
+                  {item.panel && <Button onClick={() => close(item.panel)}>Show me</Button>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <div class="modal-foot">
+          <button type="button" class="link" onClick={() => ipcRenderer.send(IPC.appAction, 'releaseNotes')}>Full release notes on GitHub</button>
+          <Button primary onClick={() => close()}>Got it</Button>
         </div>
       </div>
     </div>

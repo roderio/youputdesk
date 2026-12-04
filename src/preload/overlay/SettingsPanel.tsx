@@ -1,12 +1,30 @@
 import { ipcRenderer } from 'electron'
 import { useState } from 'preact/hooks'
 import { IPC } from '../../shared/ipc'
-import { FADE_SECONDS, UI_SCALES } from '../../shared/settings'
+import { FADE_RANGE, UI_SCALES } from '../../shared/settings'
 import { notificationsHelp } from '../../shared/platform'
 import { playChime } from '../chime'
 import { setState, updateSettings, useUi } from '../store'
 import { PRIVACY_TEXT } from './Modals'
 import { Button, Keys, Row, Section, Switch } from './ui'
+
+const seconds = (v: number): string => `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
+
+function FadeSlider({ title, hint, range, value, onChange }: {
+  title: string
+  hint: string
+  range: { min: number; max: number }
+  value: number
+  onChange: (v: number) => void
+}) {
+  return (
+    <Row icon="volume" title={title} hint={hint}>
+      <span class="value">{seconds(value)}</span>
+      <input type="range" class="hslider" min={range.min} max={range.max} step={FADE_RANGE.step} value={value} aria-label={title}
+        aria-valuetext={`${value} seconds`} onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))} />
+    </Row>
+  )
+}
 
 export function SettingsPanel() {
   const s = useUi((x) => x.settings)
@@ -23,12 +41,12 @@ export function SettingsPanel() {
           <Switch checked={play.smoothTransitions} label="Smooth transitions" onChange={(smoothTransitions) => updateSettings('playback', { smoothTransitions })} />
         </Row>
         {play.smoothTransitions && (
-          <Row icon="volume" title="Fade length">
-            <span class="value">{play.fadeSeconds} s</span>
-            <input type="range" class="hslider" min={FADE_SECONDS.min} max={FADE_SECONDS.max} step={1} value={play.fadeSeconds} aria-label="Fade length"
-              aria-valuetext={`${play.fadeSeconds} seconds`}
-              onInput={(e) => updateSettings('playback', { fadeSeconds: Number((e.target as HTMLInputElement).value) })} />
-          </Row>
+          <>
+            <FadeSlider title="Fade out" hint="How long a song takes to fade away at its end" range={FADE_RANGE.out} value={play.fadeSeconds}
+              onChange={(fadeSeconds) => updateSettings('playback', { fadeSeconds })} />
+            <FadeSlider title="Fade in" hint="How long the next song takes to reach full volume. 0 s starts it at full volume" range={FADE_RANGE.in}
+              value={play.fadeInSeconds} onChange={(fadeInSeconds) => updateSettings('playback', { fadeInSeconds })} />
+          </>
         )}
         <Row icon="next" title="Skip silence at the end" hint="Moves on as soon as a song has gone quiet in its last seconds, instead of playing the silence">
           <Switch checked={play.skipSilence} label="Skip silence at the end" onChange={(skipSilence) => updateSettings('playback', { skipSilence })} />
@@ -141,6 +159,9 @@ export function SettingsPanel() {
       </Section>
 
       <Section title="Help">
+        <Row icon="note" title="What's new" hint="What changed in recent versions">
+          <Button onClick={() => setState({ whatsNew: true, panel: null })}>Show</Button>
+        </Row>
         <Row icon="sparkle" title="Welcome tour" hint="See what YouputDesk adds to YouTube Music">
           <Button onClick={() => setState({ welcome: true, panel: null })}>Show</Button>
         </Row>

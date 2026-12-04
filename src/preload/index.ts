@@ -8,6 +8,7 @@ import { IPC, type DiscordStatus, type PlayerState } from '../shared/ipc'
 import type { Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
 import type { Palette } from '../shared/themes'
+import { RELEASE_NOTES, unseenNotes } from '../shared/whats-new'
 import { runAction, type Command } from './actions'
 import { skipLog, watchAds } from './ads'
 import { audio, AudioEngine } from './audio'
@@ -102,6 +103,7 @@ async function start(): Promise<void> {
     fullLyrics: false,
     cheatSheet: false,
     welcome: false,
+    whatsNew: false,
     toasts: [],
     failedShortcuts: shortcutStatus.failed,
     discord,
@@ -110,6 +112,9 @@ async function start(): Promise<void> {
     recording: false,
     version: info.version,
   })
+
+  // New installs get the welcome tour instead; the notes are for people who had the version before.
+  if (!settings.onboarding.done && settings.onboarding.notesSeen !== info.version) updateSettings('onboarding', { notesSeen: info.version })
 
   ipcRenderer.on(IPC.settingsChanged, (_e, s: Settings) => receiveSettings(s))
   ipcRenderer.on(IPC.action, (_e, id: Command, arg?: number) => runAction(id, arg))
@@ -132,6 +137,10 @@ async function start(): Promise<void> {
     setupTransitions()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
+    // After an update with new features, say what's new, once.
+    else if (settings.privacy.consented && unseenNotes(RELEASE_NOTES, info.version, settings.onboarding.notesSeen).length) {
+      setTimeout(() => setState({ whatsNew: true }), 1500)
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onDom, { once: true })
   else onDom()

@@ -21,7 +21,7 @@ describe('withDefaults', () => {
   })
   it('turns smooth transitions on for people upgrading, keeping their saved volume', () => {
     const merged = withDefaults(DEFAULT_SETTINGS, { playback: { volume: 40 } })
-    expect(merged.playback).toEqual({ volume: 40, smoothTransitions: true, fadeSeconds: 3, skipSilence: true })
+    expect(merged.playback).toEqual({ volume: 40, smoothTransitions: true, fadeSeconds: 3, fadeInSeconds: 1, skipSilence: true })
   })
   it('asks existing users for privacy consent, and keeps Discord off until they give it', () => {
     const merged = withDefaults(DEFAULT_SETTINGS, { discord: { enabled: true }, onboarding: { done: true } })

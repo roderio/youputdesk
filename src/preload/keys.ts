@@ -15,12 +15,16 @@ export function setupKeys(): void {
       const s = getState()
       if (s.recording) return
 
-      if (e.key === 'Escape' && (s.panel || s.fullLyrics || s.cheatSheet || s.welcome)) {
+      if (e.key === 'Escape' && (s.panel || s.fullLyrics || s.cheatSheet || s.welcome || s.whatsNew)) {
         // Close the top-most overlay first.
         if (s.cheatSheet) setState({ cheatSheet: false })
         else if (s.welcome) {
           setState({ welcome: false })
           updateSettings('onboarding', { done: true })
+        }
+        else if (s.whatsNew) {
+          setState({ whatsNew: false })
+          updateSettings('onboarding', { notesSeen: s.version })
         }
         else if (s.fullLyrics) setState({ fullLyrics: false })
         else setState({ panel: null, draftTheme: null })

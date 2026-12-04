@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { FADE_IN_S, SilenceWatch, isAutoAdvance, rmsDb, shouldSkipSilence, transitionGain } from '../src/shared/transitions'
+import { SilenceWatch, isAutoAdvance, rmsDb, shouldSkipSilence, transitionGain } from '../src/shared/transitions'
 
 describe('transitionGain', () => {
-  const song = { duration: 200, fadeSeconds: 4, fadingIn: false }
+  const song = { duration: 200, fadeSeconds: 4, fadeInSeconds: 1, fadingIn: false }
 
   it('leaves the middle of a song alone', () => {
     expect(transitionGain({ ...song, position: 100 })).toBe(1)
@@ -17,9 +17,16 @@ describe('transitionGain', () => {
   it('fades a new song in from silence after an automatic change', () => {
     const at = (position: number) => transitionGain({ ...song, fadingIn: true, position })
     expect(at(0)).toBe(0)
-    expect(at(FADE_IN_S / 2)).toBeGreaterThan(0)
-    expect(at(FADE_IN_S / 2)).toBeLessThan(1)
-    expect(at(FADE_IN_S)).toBe(1)
+    expect(at(0.5)).toBeGreaterThan(0)
+    expect(at(0.5)).toBeLessThan(1)
+    expect(at(1)).toBe(1)
+  })
+  it('follows the chosen fade-in length', () => {
+    const at = (position: number, fadeInSeconds: number) => transitionGain({ ...song, fadingIn: true, fadeInSeconds, position })
+    expect(at(1, 4)).toBeLessThan(at(2, 4))
+    expect(at(4, 4)).toBe(1)
+    // 0 starts the next song at full volume.
+    expect(at(0, 0)).toBe(1)
   })
   it('does nothing when the fade is off or the duration is unknown', () => {
     expect(transitionGain({ ...song, fadeSeconds: 0, position: 199.5 })).toBe(1)
