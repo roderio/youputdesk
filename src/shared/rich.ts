@@ -70,3 +70,12 @@ export const lineIndexAt = (lines: RichLine[], time: number): number => lastStar
 
 /** The word of `line` being sung at `time`, or -1 before its first word. */
 export const wordIndexAt = (line: RichLine, time: number): number => lastStarted(line.words, time)
+
+/**
+ * Where the lyrics panel scrolls to for the active line: the line in the middle, but never above the first line, so
+ * the lyrics start at the top of the panel instead of under a blank strip. Before the first line, the top.
+ */
+export function lyricsScrollTop({ line, top, height, box }: { line: number; top: number; height: number; box: number }): number {
+  if (line < 0) return 0
+  return Math.max(0, Math.round(top - box / 2 + height / 2))
+}

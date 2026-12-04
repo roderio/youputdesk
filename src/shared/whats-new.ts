@@ -22,6 +22,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.5.4',
+    fixes: true,
+    items: [
+      {
+        icon: 'lyrics',
+        title: 'Lyrics start at the top',
+        text: 'Synced lyrics no longer open with an empty space above the first line.',
+        panel: 'lyrics',
+      },
+    ],
+  },
+  {
     version: '0.5.3',
     items: [
       {
