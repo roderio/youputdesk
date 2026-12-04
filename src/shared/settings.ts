@@ -55,9 +55,23 @@ export type Settings = {
   }
   /** Mini player position (once dragged) and whether it stays open when clicking elsewhere. */
   mini: { position?: { x: number; y: number }; pinned: boolean }
-  onboarding: { done: boolean }
-  /** YTM forgets its volume between launches, so we remember its volume slider position (0–100; null until first changed). */
-  playback: { volume: number | null }
+  onboarding: {
+    done: boolean
+    /** The newest version whose What's new notes were shown (empty before that window existed). */
+    notesSeen: string
+  }
+  playback: {
+    /** YTM forgets its volume between launches, so we remember its volume slider position (0–100; null until first changed). */
+    volume: number | null
+    /** Fade a song out over its last seconds, and the next one in when it follows on its own. */
+    smoothTransitions: boolean
+    /** Length of the fade-out, seconds. */
+    fadeSeconds: number
+    /** Length of the next song's fade-in, seconds; 0 starts it at full volume. */
+    fadeInSeconds: number
+    /** Move on as soon as a song has gone silent near its end. */
+    skipSilence: boolean
+  }
   /**
    * Features that send data to a third party. None of them run until the user has seen the
    * first-run privacy screen (consented), and each can be switched off on its own.
@@ -89,8 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lyrics: { fontScale: 1 },
   accessibility: { adChime: false, chimeVolume: 0.6, uiScale: 1, highContrast: false, reduceMotion: false, announce: true },
   mini: { pinned: false },
-  onboarding: { done: false },
-  playback: { volume: null },
+  onboarding: { done: false, notesSeen: '' },
+  playback: { volume: null, smoothTransitions: true, fadeSeconds: 3, fadeInSeconds: 1, skipSilence: true },
   privacy: { consented: false, onlineLyrics: true, updateChecks: true, unison: false, unisonAsked: false },
 }
 
@@ -105,6 +119,8 @@ export const allows = (s: Settings, feature: 'onlineLyrics' | 'updateChecks' | '
 export const needsUnisonQuestion = (s: Settings): boolean => s.privacy.consented && s.privacy.onlineLyrics && !s.privacy.unisonAsked
 
 export const UI_SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const
+/** Slider ranges for the fades, seconds. */
+export const FADE_RANGE = { out: { min: 1, max: 10 }, in: { min: 0, max: 5 }, step: 0.5 } as const
 export type PageWritableKey = (typeof PAGE_WRITABLE)[number]
 
 /** Fill keys missing from stored settings (e.g. added in a newer version) from the defaults. */

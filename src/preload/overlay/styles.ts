@@ -298,6 +298,18 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .feature-icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .feature-title { font-weight: 600; font-size: 15px; margin-top: 4px; }
 .feature-text { color: var(--muted); font-size: 12.5px; flex: 1; }
+.modal.whats-new { width: min(600px, 100%); }
+.whats-new .welcome-head > div { flex: 1; }
+.notes h3 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 18px 0 8px; }
+.notes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.note { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--raise); animation: modal-in 360ms var(--ease) both; }
+.note:nth-child(2) { animation-delay: 60ms; }
+.note:nth-child(3) { animation-delay: 120ms; }
+.note:nth-child(n+4) { animation-delay: 180ms; }
+.note-body { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.note .feature-title { margin-top: 0; }
+.modal-foot .link { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; font-size: 12.5px; }
+.modal-foot .link:hover { color: var(--text); }
 .cheat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; }
 .cheat-grid h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); margin-bottom: 8px; }
 .cheat-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }

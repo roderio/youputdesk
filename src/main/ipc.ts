@@ -22,6 +22,7 @@ const APP_ACTIONS = {
   testNotification: showTestNotification,
   deleteAllData,
   privacyPolicy: () => openExternal('https://github.com/roderio/youputdesk/blob/main/PRIVACY.md'),
+  releaseNotes: () => openExternal('https://github.com/roderio/youputdesk/releases'),
 } as const
 
 /** Only accept messages from our own windows' top frames, never from subframes (ads, embeds). */
