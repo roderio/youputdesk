@@ -129,6 +129,9 @@ body, #guide-wrapper, ytmusic-player-page, #nav-bar-background, #mini-guide-back
 #player-bar-background, ytmusic-miniplayer { background-color: rgba(0, 0, 0, 0.45) !important; backdrop-filter: none; }
 /* The browse-page gradient fades into the solid theme colour, which would hide the art behind it. */
 ytmusic-browse-response .background-gradient { background-image: none !important; }
+/* That gradient also faded out the home page's decorative header picture. Without it, the picture would sit on top
+   of the art with a hard edge, so let the art fill the whole page. Artist photos live in their own header and stay. */
+ytmusic-browse-response .immersive-background { display: none !important; }
 `
 }
 
