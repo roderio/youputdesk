@@ -1,5 +1,5 @@
 /** Applies the selected theme to YouTube Music by keeping one <style> element up to date. */
-import { artBackgroundCss, BUILT_IN_THEMES, themeCss, type Theme } from '../shared/themes'
+import { artBackgroundCss, BUILT_IN_THEMES, PAGE_MOTION_CSS, themeCss, wantsPageMotion, type Theme } from '../shared/themes'
 import { getState, subscribe, type UiState } from './store'
 
 export const allThemes = (s: UiState): Theme[] => [...BUILT_IN_THEMES, ...s.settings.theme.custom]
@@ -35,7 +35,8 @@ export function setupTheme(): void {
     const theme = activeTheme(s)
     const art = s.settings.theme.artBackground && !s.settings.ui.performanceMode && s.player?.artwork
     const css = themeCss(theme, theme.dynamic ? s.palette : null) + (art ? artBackgroundCss(art) : '') +
-      (s.settings.accessibility.highContrast ? HIGH_CONTRAST_CSS : '') + (s.settings.accessibility.reduceMotion ? REDUCE_MOTION_CSS : '')
+      (s.settings.accessibility.highContrast ? HIGH_CONTRAST_CSS : '') + (s.settings.accessibility.reduceMotion ? REDUCE_MOTION_CSS : '') +
+      (wantsPageMotion(s.settings) ? PAGE_MOTION_CSS : '')
     if (css === last) return
     last = css
     style.textContent = css

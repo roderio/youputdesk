@@ -1,3 +1,5 @@
+import type { Settings } from './settings'
+
 /**
  * Themes recolour YouTube Music by overriding its CSS variables (and the few surfaces
  * that hardcode colours). YTM is dark-only, so themes are dark palettes.
@@ -121,3 +123,32 @@ body, #guide-wrapper, ytmusic-player-page, #nav-bar-background, #mini-guide-back
 ytmusic-browse-response .background-gradient { background-image: none !important; }
 `
 }
+
+/** Page motion follows Performance mode and Reduce motion: either one turns it off. */
+export const wantsPageMotion = (s: Settings): boolean => !s.ui.performanceMode && !s.accessibility.reduceMotion
+
+const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+
+/**
+ * Gentle motion for YouTube Music's own page, in YouputDesk's style. Only transform and opacity animate, so the
+ * browser moves layers instead of repainting, and nothing animates that YouTube Music re-renders while you look.
+ */
+export const PAGE_MOTION_CSS = `
+@keyframes ypd-rise { from { opacity: 0; transform: translateY(14px); } }
+/* Sections rise in as a page opens, a little staggered, and so do the ones that load while you scroll. */
+ytmusic-section-list-renderer > #contents > * { animation: ypd-rise 420ms ${EASE} both; }
+ytmusic-section-list-renderer > #contents > :nth-child(2) { animation-delay: 50ms; }
+ytmusic-section-list-renderer > #contents > :nth-child(3) { animation-delay: 100ms; }
+ytmusic-section-list-renderer > #contents > :nth-child(4) { animation-delay: 150ms; }
+ytmusic-section-list-renderer > #contents > :nth-child(5) { animation-delay: 200ms; }
+/* Covers lift a little under the pointer. */
+ytmusic-two-row-item-renderer a.image-wrapper { transition: transform 260ms ${EASE}, box-shadow 260ms ${EASE}; }
+ytmusic-two-row-item-renderer:hover a.image-wrapper { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
+/* Rows, chips, sidebar items and buttons ease their colours, and give a little when pressed. */
+ytmusic-responsive-list-item-renderer, ytmusic-chip-cloud-chip-renderer, ytmusic-guide-entry-renderer,
+tp-yt-paper-icon-button, yt-button-shape button {
+  transition: background-color 180ms ease, color 180ms ease, transform 140ms ${EASE};
+}
+ytmusic-chip-cloud-chip-renderer:active, ytmusic-guide-entry-renderer:active, tp-yt-paper-icon-button:active,
+yt-button-shape button:active { transform: scale(0.96); }
+`
