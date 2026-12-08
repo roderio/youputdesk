@@ -80,6 +80,12 @@ export interface UpdateStatus {
   reduceMotion: boolean
 }
 
+/** Offline screen state, pushed by main. */
+export interface OfflineStatus {
+  /** A retry is loading right now. */
+  retrying: boolean
+}
+
 export const IPC = {
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
@@ -106,4 +112,7 @@ export const IPC = {
   /** updater window ↔ main */
   updaterStatus: 'updater:status',
   updaterCommand: 'updater:command',
+  /** offline screen ↔ main */
+  offlineStatus: 'offline:status',
+  offlineRetry: 'offline:retry',
 } as const

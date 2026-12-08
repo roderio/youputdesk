@@ -1,0 +1,59 @@
+/* Follows the system's light or dark setting. Dark matches YouTube Music's own background. */
+:root {
+  --bg: #f6f6f7;
+  --text: #0f0f0f;
+  --muted: #5c5c66;
+  --button-bg: #0f0f0f;
+  --button-text: #ffffff;
+  --button-hover: #2b2b2f;
+  --ring: #0f0f0f;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #030303;
+    --text: #f1f1f1;
+    --muted: #a8a8b0;
+    --button-bg: #f1f1f1;
+    --button-text: #0f0f0f;
+    --button-hover: #d9d9de;
+    --ring: #f1f1f1;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; }
+
+.screen {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 32px; text-align: center;
+  animation: in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+.logo { width: 40px; height: 40px; }
+.name { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
+
+h1 { margin: 0 0 10px; font-size: 28px; font-weight: 650; letter-spacing: -0.01em; }
+.line { margin: 0 0 28px; max-width: 380px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+.retry {
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  min-width: 132px; padding: 10px 22px; border: 0; border-radius: 999px;
+  background: var(--button-bg); color: var(--button-text);
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+.retry:hover:not([aria-disabled="true"]) { background: var(--button-hover); }
+.retry:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.retry[aria-disabled="true"] { cursor: default; opacity: 0.6; }
+
+/* For screen readers only: the button already shows the same state. */
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen { animation: none; }
+  .retry { transition: none; }
+}

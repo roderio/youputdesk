@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <meta name="color-scheme" content="light dark" />
+    <title>YouputDesk</title>
+    <link rel="stylesheet" href="./offline.css" />
+  </head>
+  <body>
+    <main class="screen" aria-labelledby="heading">
+      <div class="brand">
+        <img class="logo" src="../../../resources/icon.png" alt="" width="40" height="40" />
+        <span class="name">YouputDesk</span>
+      </div>
+      <h1 id="heading">You’re offline</h1>
+      <p class="line">YouputDesk can’t reach YouTube Music. It will reconnect by itself as soon as you’re back online.</p>
+      <button class="retry" id="retry" type="button">Try again</button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="./offline.ts"></script>
+  </body>
+</html>

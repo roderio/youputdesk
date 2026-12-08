@@ -22,6 +22,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.5.5',
+    fixes: true,
+    items: [
+      {
+        icon: 'globe',
+        title: 'A clear offline screen',
+        text: 'Without a connection, YouputDesk now says you’re offline instead of showing a blank window, and reconnects by itself when you’re back online. The screen follows your system’s light or dark setting.',
+      },
+      {
+        icon: 'window',
+        title: 'The Linux AppImage no longer needs libfuse2',
+        text: 'It now runs on Ubuntu 22.04 and later, and other current distros, without installing FUSE 2 first.',
+      },
+    ],
+  },
+  {
     version: '0.5.4',
     fixes: true,
     items: [
