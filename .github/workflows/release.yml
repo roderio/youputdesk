@@ -64,7 +64,13 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Fail on known high-severity advisories in Electron (a devDependency, but shipped)
         run: node scripts/audit-electron.mjs
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libfuse2t64
+      # xvfb: a virtual display. fuse3: the AppImage's static runtime mounts itself with fusermount3, which
+      # desktop Ubuntu 22.04+ installs. libfuse2 is removed, so the smoke test shows the AppImage doesn't need it.
+      - name: Install xvfb and fuse3, remove libfuse2
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb fuse3
+          sudo apt-get remove -y libfuse2t64
+          if ldconfig -p | grep -q 'libfuse\.so\.2'; then echo '::error::libfuse2 is still installed'; exit 1; fi
       # Desktop Ubuntu 24.04 blocks unprivileged user namespaces (which Chromium's sandbox uses) through
       # AppArmor; GitHub's runners don't. Turn the restriction on so the smoke tests see what users get.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1

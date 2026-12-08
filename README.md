@@ -85,7 +85,8 @@ chmod +x YouputDesk-*.AppImage
 ./YouputDesk-*.AppImage
 ```
 
-It updates itself. AppImages need FUSE 2 (`libfuse2`, or `libfuse2t64` on Ubuntu 24.04).
+It updates itself. From version 0.5.5 on, the AppImage no longer needs FUSE 2 (`libfuse2`); earlier
+versions do (`libfuse2t64` on Ubuntu 24.04).
 
 Why the .deb on Ubuntu: Ubuntu 24.04 and later block what Chromium's sandbox needs unless an app ships a
 security profile. The .deb installs one; an AppImage can't, so it starts without the sandbox there, and
