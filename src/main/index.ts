@@ -9,6 +9,7 @@ import { setupIpc } from './ipc'
 import { setupMiniPlayer } from './mini'
 import { setupNotifications } from './notifications'
 import { setupPalette } from './palette'
+import { setupRoom } from './room'
 import { setupSandboxNotice } from './sandbox'
 import { setupSecurity } from './security'
 import { setupShortcuts, teardownShortcuts } from './shortcuts'
@@ -107,6 +108,7 @@ if (!app.requestSingleInstanceLock()) {
     setupNotifications()
     setupPalette()
     setupDiscord()
+    setupRoom()
   })
 
   app.on('before-quit', () => (ctx.quitting = true))

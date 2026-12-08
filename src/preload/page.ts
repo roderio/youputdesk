@@ -217,3 +217,15 @@ export function clickRating(kind: 'like' | 'dislike'): boolean {
 }
 
 export const videoElement = (): HTMLVideoElement | null => document.querySelector<HTMLVideoElement>(SEL.video)
+
+/** Whether YouTube Music has a signed-in account, from its own config; null while that isn't known yet. */
+export function isSignedIn(): boolean | null {
+  try {
+    return inPage(() => {
+      const value = (window as unknown as { ytcfg?: { get?: (k: string) => unknown } }).ytcfg?.get?.('LOGGED_IN')
+      return typeof value === 'boolean' ? value : null
+    })
+  } catch {
+    return null
+  }
+}

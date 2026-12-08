@@ -1,4 +1,5 @@
 /** IPC channel names and payloads shared by main and preloads. */
+import type { ServerMessage } from './room/protocol'
 
 export interface PlayerState {
   videoId: string
@@ -80,6 +81,12 @@ export interface UpdateStatus {
   reduceMotion: boolean
 }
 
+/** What main tells the page about the room: the relay's messages, plus the connection's ups and downs. */
+export type RoomEvent =
+  | (ServerMessage & { serverOffset?: number })
+  | { t: 'connection'; state: 'connecting' | 'open' | 'reconnecting' | 'closed' }
+  | { t: 'left'; reason: 'you' | 'kicked' | 'ended' | 'refused' | 'signed-out' }
+
 export const IPC = {
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
@@ -103,6 +110,16 @@ export const IPC = {
   miniState: 'mini:state',
   miniCommand: 'mini:command',
   miniPrefs: 'mini:prefs',
+  /** Listening Rooms. page → main: a room message (anything but hello), which main sends to the relay. */
+  roomCommand: 'room:command',
+  /** page → main: join a room by ID, or start one ('new'). */
+  roomJoin: 'room:join',
+  /** page → main: leave the room (or stop waiting to be let in). */
+  roomLeave: 'room:leave',
+  /** main → page: a RoomEvent. */
+  roomEvent: 'room:event',
+  /** page → main: whether YouTube Music is signed in (rooms need an account). */
+  signedIn: 'page:signed-in',
   /** updater window ↔ main */
   updaterStatus: 'updater:status',
   updaterCommand: 'updater:command',

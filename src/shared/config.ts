@@ -5,3 +5,9 @@ export const PARTITION = 'persist:ytm'
 
 /** Discord application used for Rich Presence. */
 export const DISCORD_CLIENT_ID = '1555010141626044466'
+
+/**
+ * The Listening Rooms relay (relay/ in this repo). TODO(maintainer): after `npx wrangler deploy`, put the address it
+ * prints here, with wss:// in place of https://. Development builds can point elsewhere with YOUPUTDESK_ROOM_RELAY.
+ */
+export const ROOM_RELAY_URL = 'wss://youputdesk-rooms.example.workers.dev'
