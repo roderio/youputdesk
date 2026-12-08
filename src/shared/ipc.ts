@@ -118,6 +118,8 @@ export const IPC = {
   roomLeave: 'room:leave',
   /** main → page: a RoomEvent. */
   roomEvent: 'room:event',
+  /** page → main (invoke): the room we're in, as a welcome RoomEvent, or null. A reloaded page picks up from here. */
+  roomResume: 'room:resume',
   /** page → main: whether YouTube Music is signed in (rooms need an account). */
   signedIn: 'page:signed-in',
   /** updater window ↔ main */

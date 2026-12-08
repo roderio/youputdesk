@@ -34,6 +34,8 @@ let attempt = 0
 let retryTimer: NodeJS.Timeout | undefined
 let pingTimer: NodeJS.Timeout | undefined
 let signedIn = false
+/** Relay clock minus ours, from the last relay message. */
+let lastOffset = 0
 
 export const currentRoom = (): Readonly<Current> | null => current
 
@@ -122,6 +124,7 @@ function received(data: string): void {
   const room = current
   if (!room || typeof m !== 'object' || m === null || typeof m.t !== 'string') return
   const serverOffset = 'serverNow' in m && typeof m.serverNow === 'number' ? m.serverNow - Date.now() : undefined
+  if (serverOffset !== undefined) lastOffset = serverOffset
   if (m.t === 'welcome' || m.t === 'view') {
     attempt = 0
     // Only the first connection creates; a reconnect must find the room still there.
@@ -149,7 +152,7 @@ function command(raw: unknown): void {
 }
 
 /** Only our own page's top frame may drive the room. */
-const fromMain = (e: Electron.IpcMainEvent): boolean =>
+const fromMain = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
   !!ctx.main && e.sender === ctx.main.webContents && e.senderFrame === ctx.main.webContents.mainFrame
 
 export function setupRoom(): void {
@@ -157,6 +160,13 @@ export function setupRoom(): void {
     if (fromMain(e) && typeof roomId === 'string' && (roomId === 'new' || /^[A-Za-z0-9_-]{22}$/.test(roomId))) joinRoom(roomId)
   })
   ipcMain.on(IPC.roomLeave, (e) => fromMain(e) && leaveRoom())
+  // A reloaded page (YouTube Music's own navigation can reload it) asks where it was.
+  ipcMain.handle(IPC.roomResume, (e): RoomEvent | null => {
+    if (!fromMain(e) || !current) return null
+    const serverNow = Date.now() + lastOffset
+    if (current.you && current.view) return { t: 'welcome', you: current.you, view: current.view, serverNow, serverOffset: lastOffset }
+    return current.create ? { t: 'connection', state: 'connecting' } : { t: 'pending', serverNow, serverOffset: lastOffset }
+  })
   ipcMain.on(IPC.roomCommand, (e, m: unknown) => fromMain(e) && command(m))
   ipcMain.on(IPC.signedIn, (e, value: unknown) => {
     if (!fromMain(e) || typeof value !== 'boolean') return

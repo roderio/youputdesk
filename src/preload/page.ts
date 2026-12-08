@@ -229,3 +229,46 @@ export function isSignedIn(): boolean | null {
     return null
   }
 }
+
+/** The video the player has, and YouTube's verdict on playing it ('OK', 'UNPLAYABLE', 'LOGIN_REQUIRED'…) once known. */
+export function playerVideo(): { videoId: string; playability: string | null } | null {
+  try {
+    return inPage(() => {
+      type YtPlayer = HTMLElement & Record<string, (...a: unknown[]) => any>
+      const p = document.getElementById('movie_player') as YtPlayer | null
+      if (!p || typeof p.getVideoData !== 'function') return null
+      const videoId = String(p.getVideoData()?.video_id ?? '')
+      if (!videoId) return null
+      const response = typeof p.getPlayerResponse === 'function' ? p.getPlayerResponse() : null
+      const status = response?.videoDetails?.videoId === videoId ? response?.playabilityStatus?.status : null
+      return { videoId, playability: typeof status === 'string' ? status : null }
+    })
+  } catch {
+    return null
+  }
+}
+
+/** How long YouTube Music gets to switch songs in place before the page is sent to the song instead. */
+const NAVIGATE_WAIT_MS = 3000
+
+/**
+ * Play `videoId`: navigate YouTube Music to it in place, the way clicking a song does, or load its watch page if
+ * that hasn't taken within 3 s. Returns false if YouTube Music's app element isn't there to navigate.
+ */
+export function loadVideo(videoId: string): boolean {
+  let sent = false
+  try {
+    sent = inPage((id: string) => {
+      const app = document.querySelector('ytmusic-app')
+      if (!app) return false
+      app.dispatchEvent(new CustomEvent('yt-navigate', { detail: { endpoint: { watchEndpoint: { videoId: id } } }, bubbles: true, composed: true }))
+      return true
+    }, videoId)
+  } catch {
+    sent = false
+  }
+  setTimeout(() => {
+    if (playerVideo()?.videoId !== videoId) location.assign(`/watch?v=${encodeURIComponent(videoId)}`)
+  }, sent ? NAVIGATE_WAIT_MS : 0)
+  return sent
+}

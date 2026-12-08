@@ -21,6 +21,7 @@ import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
 import { pauseOffscreenSpinners } from './spinners'
 import { IDLE_ROOM, setupRoomPage } from './room'
+import { setupRoomSync, syncRoom } from './room-sync'
 import { syncVolume } from './volume'
 
 const POLL_MS = 1000
@@ -47,6 +48,7 @@ function startPlayerLoop(): void {
     }
     const player = readPlayer()
     syncVolume(player)
+    syncRoom(player)
     if (!player) return
     if (!samePlayer(getState().player, player)) setState({ player })
     ipcRenderer.send(IPC.playerState, player)
@@ -141,6 +143,7 @@ async function start(): Promise<void> {
     setupTransitions()
     pauseOffscreenSpinners()
     setupRoomPage(info.assumeSignedIn === true)
+    setupRoomSync()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
     // After an update with new features, say what's new, once.

@@ -121,5 +121,7 @@ function watchSignIn(assume: boolean): void {
 /** `assumeSignedIn`: development builds testing rooms with profiles that have no Google account. */
 export function setupRoomPage(assumeSignedIn = false): void {
   ipcRenderer.on(IPC.roomEvent, (_e, ev: RoomEvent) => received(ev))
+  // Main stays in the room across page loads; pick up where it is.
+  ipcRenderer.invoke(IPC.roomResume).then((ev: RoomEvent | null) => ev && room().phase === 'idle' && received(ev))
   watchSignIn(assumeSignedIn)
 }
