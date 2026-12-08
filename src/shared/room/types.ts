@@ -63,6 +63,8 @@ export interface Playback {
   at: number
   /** While set, the new song waits for everyone to load it, up to this relay time. */
   loadHoldUntil: number | null
+  /** The room is waiting (for loading or ads): the position stands still. Kept in step by playback.ts. */
+  held: boolean
 }
 
 export interface Room {

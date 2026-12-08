@@ -32,7 +32,7 @@ export function newRoom(id: string, host: Who, now: number): Room {
     requests: [],
     banned: [],
     queue: [],
-    playback: { item: null, seq: 0, playing: false, position: 0, at: now, loadHoldUntil: null },
+    playback: { item: null, seq: 0, playing: false, position: 0, at: now, loadHoldUntil: null, held: false },
   }
 }
 
