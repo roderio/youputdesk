@@ -21,7 +21,8 @@ import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
 import { pauseOffscreenSpinners } from './spinners'
 import { IDLE_ROOM, setupRoomPage } from './room'
-import { setupRoomSync, syncRoom } from './room-sync'
+import { setupRoomControls } from './room-controls'
+import { setupRoomSync, syncLog, syncRoom } from './room-sync'
 import { syncVolume } from './volume'
 
 const POLL_MS = 1000
@@ -144,6 +145,7 @@ async function start(): Promise<void> {
     pauseOffscreenSpinners()
     setupRoomPage(info.assumeSignedIn === true)
     setupRoomSync()
+    setupRoomControls()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
     // After an update with new features, say what's new, once.
@@ -159,5 +161,5 @@ if (location.hostname === 'music.youtube.com') {
   start()
   // Debug handle for DevTools (select the "Electron Isolated Context"). Lives only in this
   // isolated world, so YouTube's page scripts can't see it.
-  Object.assign(window, { __youputdesk: { getState, setState, updateSettings, runAction, audio, shadowRoots, skipLog } })
+  Object.assign(window, { __youputdesk: { getState, setState, updateSettings, runAction, audio, shadowRoots, skipLog, syncLog } })
 }

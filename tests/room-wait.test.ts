@@ -3,7 +3,7 @@ import { join, newRoom, setMode, setRole } from '../src/shared/room/members'
 import { adStart, loaded, playNow } from '../src/shared/room/playback'
 import { viewFor } from '../src/shared/room/protocol'
 import type { AdInfo, Result, Room } from '../src/shared/room/types'
-import { skipCountdown, waitLines } from '../src/shared/room/wait'
+import { adReport, skipCountdown, waitLines } from '../src/shared/room/wait'
 
 const T = 1_000_000
 const song = { videoId: 'vid1xxxxxxx', title: 'Song 1', artist: 'Band', duration: 200 }
@@ -94,5 +94,35 @@ describe('skipCountdown', () => {
     expect(skipCountdown('Vous pourrez passer la vidéo dans 12')).toBe(12)
     expect(skipCountdown('Video will play after ad')).toBeNull()
     expect(skipCountdown(undefined)).toBeNull()
+  })
+})
+
+describe('adReport', () => {
+  const ad = (o: Partial<{ timeLeft: number; skippable: boolean; skippableIn: number | null }> = {}) => ({ timeLeft: 20, skippable: false, skippableIn: 5, ...o })
+  const fresh = { reportedAt: null, skip: '', endedAt: 0 }
+
+  it('reports an ad when it starts, then every 5 s', () => {
+    expect(adReport(ad(), false, fresh, T)).toBe('start')
+    expect(adReport(ad(), true, { reportedAt: T, skip: 'later', endedAt: 0 }, T + 4_000)).toBeNull()
+    expect(adReport(ad(), true, { reportedAt: T, skip: 'later', endedAt: 0 }, T + 5_000)).toBe('start')
+  })
+
+  it('reports again as soon as the skip state changes', () => {
+    expect(adReport(ad({ skippable: true, skippableIn: null }), true, { reportedAt: T, skip: 'later', endedAt: 0 }, T + 1_000)).toBe('start')
+  })
+
+  it('ends the ad it reported', () => {
+    expect(adReport(null, true, { reportedAt: T, skip: 'later', endedAt: 0 }, T + 1_000)).toBe('end')
+  })
+
+  it('ends an ad the relay still holds after a reload forgot it', () => {
+    expect(adReport(null, true, fresh, T)).toBe('end')
+    // Not again every second while the relay catches up.
+    expect(adReport(null, true, { reportedAt: null, skip: '', endedAt: T }, T + 1_000)).toBeNull()
+    expect(adReport(null, true, { reportedAt: null, skip: '', endedAt: T }, T + 3_000)).toBe('end')
+  })
+
+  it('stays quiet with no ad anywhere', () => {
+    expect(adReport(null, false, fresh, T)).toBeNull()
   })
 })

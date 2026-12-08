@@ -32,3 +32,41 @@ export function skipCountdown(text: string | null | undefined): number | null {
   const m = /(\d+)\D*$/.exec(text ?? '')
   return m ? Number(m[1]) : null
 }
+
+/** An ad as this player sees it. */
+export interface AdNow {
+  timeLeft: number
+  skippable: boolean
+  skippableIn: number | null
+}
+
+/** What this player last told the room about its ads. */
+export interface AdReported {
+  /** When the running ad was last reported, or null. */
+  reportedAt: number | null
+  /** How it could be skipped then: 'now', 'later' or 'never'. */
+  skip: string
+  /** When an ad end was last sent. */
+  endedAt: number
+}
+
+/** An ad is reported again this often while it runs, so everyone's countdown stays right. */
+export const AD_REPORT_MS = 5_000
+/** An end the relay hasn't taken yet is sent again after this long. */
+const AD_END_RETRY_MS = 3_000
+
+export const adSkipState = (ad: AdNow): string => (ad.skippable ? 'now' : ad.skippableIn === null ? 'never' : 'later')
+
+/**
+ * Whether to tell the room an ad started (or is still running), ended, or nothing. `relayHasAd`: the room's view still
+ * shows this member in an ad, which outlives a page reload that forgot reporting it.
+ */
+export function adReport(ad: AdNow | null, relayHasAd: boolean, last: AdReported, now: number): 'start' | 'end' | null {
+  if (ad) {
+    // Again early when the skip state changes: the first report often comes before YouTube draws its countdown.
+    const fresh = last.reportedAt !== null && now - last.reportedAt < AD_REPORT_MS && adSkipState(ad) === last.skip
+    return fresh ? null : 'start'
+  }
+  if (last.reportedAt !== null) return 'end'
+  return relayHasAd && now - last.endedAt >= AD_END_RETRY_MS ? 'end' : null
+}

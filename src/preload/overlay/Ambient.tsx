@@ -4,7 +4,7 @@ import { waitLines } from '../../shared/room/wait'
 import { prettyAccelerator } from '../../shared/shortcuts'
 import { runAction } from '../actions'
 import { inRoom, sendRoom, serverNow } from '../room'
-import { getState, useUi } from '../store'
+import { dismissToast, getState, useUi } from '../store'
 import { Icon } from './icons'
 import { Keys } from './ui'
 
@@ -126,9 +126,21 @@ export function Toasts() {
   return (
     <div class="toasts" aria-live="polite">
       {toasts.map((t) => (
-        <div class="toast" key={t.id}>
+        <div class={`toast ${t.action ? 'has-action' : ''}`} key={t.id}>
           {t.icon && <Icon name={t.icon} size={18} />}
           <span>{t.text}</span>
+          {t.action && (
+            <button
+              type="button"
+              class="toast-action"
+              onClick={() => {
+                t.action!.run()
+                dismissToast(t.id)
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

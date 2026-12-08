@@ -272,3 +272,28 @@ export function loadVideo(videoId: string): boolean {
   }, sent ? NAVIGATE_WAIT_MS : 0)
   return sent
 }
+
+/** The event our page-side hook fires when a media key (or Windows' media controls) drives YouTube Music. */
+export const MEDIA_ACTION_EVENT = 'youputdesk-media-action'
+
+/**
+ * Media keys reach YouTube Music through the page's Media Session handlers, never through our code. Wrap those
+ * handlers so each use is announced on the document (an event carrying only the action's name).
+ */
+export function hookMediaActions(): void {
+  try {
+    inPage((eventName: string) => {
+      const ms = navigator.mediaSession as MediaSession & { __youputdesk?: boolean }
+      if (!ms || ms.__youputdesk) return
+      ms.__youputdesk = true
+      const set = ms.setActionHandler.bind(ms)
+      ms.setActionHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) =>
+        set(action, handler && ((details: MediaSessionActionDetails) => {
+          document.dispatchEvent(new CustomEvent(eventName, { detail: action }))
+          return handler(details)
+        }))
+    }, MEDIA_ACTION_EVENT)
+  } catch {
+    // Without the hook, media keys still work; the room just can't tell them from YouTube Music's own moves.
+  }
+}

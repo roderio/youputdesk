@@ -13,6 +13,8 @@ export interface Toast {
   id: number
   text: string
   icon?: string
+  /** A button on the toast, e.g. "Add". A toast with one stays up long enough to press it. */
+  action?: { label: string; run: () => void }
 }
 
 export interface UiState {
@@ -91,10 +93,12 @@ export function receiveSettings(incoming: Settings): void {
 }
 
 let toastId = 0
-export function toast(text: string, icon?: string): void {
-  const t = { id: ++toastId, text, icon }
+export const dismissToast = (id: number): void => setState({ toasts: state.toasts.filter((x) => x.id !== id) })
+
+export function toast(text: string, icon?: string, action?: Toast['action']): void {
+  const t: Toast = { id: ++toastId, text, icon, action }
   setState({ toasts: [...state.toasts.slice(-2), t] })
-  setTimeout(() => setState({ toasts: state.toasts.filter((x) => x.id !== t.id) }), 2200)
+  setTimeout(() => dismissToast(t.id), action ? 8000 : 2200)
 }
 
 export function openPanel(panel: Panel | null): void {

@@ -19,9 +19,11 @@ export interface RoomUi {
   error: string | null
   /** A join link that arrived before rooms could be used (rooms off, signed out, no name). Joined once ready. */
   pendingLink: string | null
+  /** Paused just for this person: the room plays on, and "Back to room" (or play) catches them up. */
+  personalPause: boolean
 }
 
-export const IDLE_ROOM: RoomUi = { phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null }
+export const IDLE_ROOM: RoomUi = { phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null, personalPause: false }
 
 const ERRORS: Record<string, string> = {
   version: 'Update YouputDesk to join this room.',
@@ -69,6 +71,10 @@ export function sendRoom(m: Exclude<ClientMessage, { t: 'hello' }>): void {
 }
 
 export const inRoom = (): boolean => room().phase === 'in' || room().phase === 'reconnecting'
+
+export const setPersonalPause = (on: boolean): void => {
+  if (room().personalPause !== on) patch({ personalPause: on })
+}
 
 /** Click YouTube Music's own Sign in button; the app takes the sign-in from there. */
 export function signIn(): void {

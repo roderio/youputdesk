@@ -47,7 +47,12 @@ export function syncStep(local: SyncLocal | null, view: RoomView, serverNow: num
   if (local?.ad) return NONE
   // Sitting out or paused for yourself: hands off the player, but still say when the room's song is over, in case
   // nobody else is playing it.
-  if (opts.sittingOut || opts.personalPause) return clockOver ? { do: 'report', message: 'ended' } : NONE
+  if (opts.sittingOut || opts.personalPause) {
+    if (clockOver) return { do: 'report', message: 'ended' }
+    // Away on a personal pause: don't make the room wait for this player to load each new song.
+    if (opts.personalPause && opts.reported.loaded !== pb.seq) return { do: 'report', message: 'loaded' }
+    return NONE
+  }
   if (local === null || local.videoId !== pb.item.videoId) return { do: 'load', videoId: pb.item.videoId }
 
   const drifted = Math.abs(local.position - target) > DRIFT_S
@@ -60,4 +65,25 @@ export function syncStep(local: SyncLocal | null, view: RoomView, serverNow: num
   if (drifted) return { do: 'seek', position: target }
   if (pb.playing !== local.playing) return { do: pb.playing ? 'play' : 'pause' }
   return NONE
+}
+
+/** How long after a click on a song in the page a change of song counts as that click's. */
+export const SONG_CLICK_MS = 4_000
+
+export interface PageStartInput {
+  /** Since the person last clicked something that starts a song. */
+  clickAgoMs: number
+  /** What the player shows; null while a new song is still loading. */
+  playerVideo: string | null
+  roomVideo: string
+  ad: boolean
+}
+
+/**
+ * Whether the person just started a song from the page: a recent click, then the player moved off the room's song,
+ * went blank while loading another, or began an ad that YouTube Music plays before the clicked song.
+ */
+export function pageStartBegins(i: PageStartInput): boolean {
+  if (i.clickAgoMs > SONG_CLICK_MS) return false
+  return i.ad || i.playerVideo === null || i.playerVideo !== i.roomVideo
 }

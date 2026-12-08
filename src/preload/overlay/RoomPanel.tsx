@@ -5,7 +5,7 @@ import { can, findMember } from '../../shared/room/members'
 import type { RoomView } from '../../shared/room/protocol'
 import type { JoinMode, Member, QueueItem } from '../../shared/room/types'
 import { canAddCurrent, memberActions, rowActions } from '../../shared/room/ui'
-import { leaveRoom, sendRoom, signIn, startRoom } from '../room'
+import { leaveRoom, sendRoom, setPersonalPause, signIn, startRoom } from '../room'
 import { toast, updateSettings, useUi } from '../store'
 import { Icon } from './icons'
 import { PRIVACY_TEXT } from './Modals'
@@ -100,6 +100,7 @@ function QueueRow({ view, you, item, index }: { view: RoomView; you: string; ite
 function InRoom({ view, you }: { view: RoomView; you: string }) {
   const phase = useUi((s) => s.room.phase)
   const player = useUi((s) => s.player)
+  const away = useUi((s) => s.room.personalPause)
   const discordOn = useUi((s) => s.settings.discord.enabled)
   const isHost = can(view, you, 'settings')
   const addable = canAddCurrent(player)
@@ -121,6 +122,15 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
         <Button icon="link" onClick={invite}>Invite</Button>
         <Button icon="exit" onClick={leaveRoom}>Leave</Button>
       </div>
+
+      {away && (
+        <div class="room-away">
+          <Icon name="pause" size={18} />
+          <span>Paused just for you. The room plays on.</span>
+          <span class="spacer" />
+          <Button primary icon="play" onClick={() => setPersonalPause(false)}>Back to room</Button>
+        </div>
+      )}
 
       <div class="room-members">
         {view.members.map((m) => <MemberRow key={m.id} view={view} you={you} m={m} />)}

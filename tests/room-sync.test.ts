@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { join, newRoom, setMode } from '../src/shared/room/members'
 import { adStart, loaded, playNow, seek } from '../src/shared/room/playback'
 import { viewFor } from '../src/shared/room/protocol'
-import { syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
+import { pageStartBegins, syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
 import type { Result, Room } from '../src/shared/room/types'
 
 const T = 1_000_000
@@ -94,6 +94,14 @@ describe('syncStep', () => {
     expect(syncStep(null, end, T, opts({ sittingOut: true, reported: { loaded: 1, ended: 1 } }))).toEqual({ do: 'none' })
   })
 
+  it("doesn't hold up a new song for someone on a personal pause", () => {
+    // They're away: say "loaded" so the room doesn't wait the full load hold for them on every song.
+    const r = started()
+    const away = opts({ personalPause: true, reported: { loaded: 0, ended: 0 } })
+    expect(syncStep(local(80, { playing: false, videoId: 'otherxxxxxx' }), view(r), T, away)).toEqual({ do: 'report', message: 'loaded' })
+    expect(syncStep(local(80, { playing: false }), view(r), T, opts({ personalPause: true, reported: { loaded: 1, ended: 0 } }))).toEqual({ do: 'none' })
+  })
+
   it('does nothing in a silent room', () => {
     const r = ok(setMode(newRoom('r1', { id: 'h', name: 'H' }, T), 'h', 'public'))
     expect(syncStep(local(10), viewFor(r, 'h'), T, opts())).toEqual({ do: 'none' })
@@ -104,5 +112,30 @@ describe('syncStep', () => {
     expect(syncStep(local(60, { playing: false }), playing, T, opts())).toEqual({ do: 'play' })
     const paused = { ...playing, playback: { ...playing.playback, playing: false } }
     expect(syncStep(local(60), paused, T, opts())).toEqual({ do: 'pause' })
+  })
+})
+
+describe('pageStartBegins', () => {
+  const base = { clickAgoMs: 500, playerVideo: 'other111111' as string | null, roomVideo: VID, ad: false }
+
+  it('starts when a recent click changed the song', () => {
+    expect(pageStartBegins(base)).toBe(true)
+  })
+
+  it('starts while the clicked song is still loading and the player has nothing to show', () => {
+    expect(pageStartBegins({ ...base, playerVideo: null })).toBe(true)
+  })
+
+  it('starts when an ad comes on after the click', () => {
+    expect(pageStartBegins({ ...base, playerVideo: VID, ad: true })).toBe(true)
+  })
+
+  it('ignores a change with no recent click', () => {
+    expect(pageStartBegins({ ...base, clickAgoMs: 4_001 })).toBe(false)
+    expect(pageStartBegins({ ...base, playerVideo: null, clickAgoMs: 60_000 })).toBe(false)
+  })
+
+  it('ignores a click that left the room song playing', () => {
+    expect(pageStartBegins({ ...base, playerVideo: VID })).toBe(false)
   })
 })
