@@ -87,6 +87,9 @@ export function runAction(id: Command, arg?: number): void {
     case 'openShortcuts':
       openPanel('shortcuts')
       break
+    case 'openRoom':
+      openPanel('room')
+      break
     case 'openSettings':
       openPanel('settings')
       break

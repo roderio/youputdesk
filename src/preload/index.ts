@@ -20,6 +20,7 @@ import { getState, initState, receiveSettings, setState, subscribe, updateSettin
 import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
 import { pauseOffscreenSpinners } from './spinners'
+import { IDLE_ROOM, setupRoomPage } from './room'
 import { syncVolume } from './volume'
 
 const POLL_MS = 1000
@@ -94,7 +95,7 @@ async function start(): Promise<void> {
     ipcRenderer.invoke(IPC.palette) as Promise<Palette | null>,
     ipcRenderer.invoke(IPC.shortcutStatus) as Promise<{ failed: ActionId[] }>,
     ipcRenderer.invoke(IPC.discordStatus) as Promise<DiscordStatus>,
-    ipcRenderer.invoke(IPC.appInfo) as Promise<{ version: string }>,
+    ipcRenderer.invoke(IPC.appInfo) as Promise<{ version: string; assumeSignedIn?: boolean }>,
   ])
   initState({
     settings,
@@ -112,6 +113,8 @@ async function start(): Promise<void> {
     draftTheme: null,
     recording: false,
     version: info.version,
+    room: IDLE_ROOM,
+    signedIn: null,
   })
 
   // New installs get the welcome tour instead; the notes are for people who had the version before.
@@ -137,6 +140,7 @@ async function start(): Promise<void> {
     startPlayerLoop()
     setupTransitions()
     pauseOffscreenSpinners()
+    setupRoomPage(info.assumeSignedIn === true)
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
     // After an update with new features, say what's new, once.

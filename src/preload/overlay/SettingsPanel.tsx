@@ -125,10 +125,13 @@ export function SettingsPanel() {
             onChange={(unison) => updateSettings('privacy', { unison, unisonAsked: true })}
           />
         </Row>
+        <Row icon="people" title={PRIVACY_TEXT.rooms.title} hint={PRIVACY_TEXT.rooms.hint}>
+          <Switch checked={s.privacy.rooms} label={PRIVACY_TEXT.rooms.title} onChange={(rooms) => updateSettings('privacy', { rooms })} />
+        </Row>
         <Row icon="reset" title={PRIVACY_TEXT.updates.title} hint={PRIVACY_TEXT.updates.hint}>
           <Switch checked={s.privacy.updateChecks} label={PRIVACY_TEXT.updates.title} onChange={(updateChecks) => updateSettings('privacy', { updateChecks })} />
         </Row>
-        <Row icon="lock" title="No tracking" hint="YouputDesk collects no analytics and has no servers. Your settings, lyrics cache and (encrypted) Google sign-in stay on this PC">
+        <Row icon="lock" title="No tracking" hint="YouputDesk collects no analytics. Its only server is the rooms relay, used just while you're in a listening room. Your settings, lyrics cache and (encrypted) Google sign-in stay on this PC">
           <Button onClick={() => ipcRenderer.send(IPC.appAction, 'privacyPolicy')}>Privacy policy</Button>
         </Row>
         <Row icon="delete" title="Delete all my data" hint="Signs you out of Google and erases settings, themes, presets and the lyrics cache. YouputDesk then restarts">

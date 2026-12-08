@@ -34,6 +34,8 @@ export const SEL = {
    * keeps YTM's UI and the player in step. Its 0–100 position isn't linear in the player's volume.
    */
   volumeSlider: '.ytMusicMiniPlayerVolumePopup input[type=range], ytmusic-player-bar #volume-slider',
+  /** YouTube Music's Sign in button in the top bar, shown when signed out. */
+  signInButton: 'ytmusic-nav-bar a.sign-in-link, ytmusic-nav-bar .sign-in-link',
   /** Player-page tabs: Up next, Lyrics, Related… */
   playerPageTabs: 'ytmusic-player-page tp-yt-paper-tab',
 } as const

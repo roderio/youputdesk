@@ -6,6 +6,7 @@ import { Icon, type IconName } from './icons'
 export const PANELS: { id: Panel; icon: IconName; label: string; action: ActionId }[] = [
   { id: 'eq', icon: 'eq', label: 'Equalizer', action: 'openEqualizer' },
   { id: 'lyrics', icon: 'lyrics', label: 'Lyrics', action: 'openLyrics' },
+  { id: 'room', icon: 'people', label: 'Room', action: 'openRoom' },
   { id: 'themes', icon: 'palette', label: 'Themes', action: 'openThemes' },
   { id: 'shortcuts', icon: 'keyboard', label: 'Shortcuts', action: 'openShortcuts' },
   { id: 'settings', icon: 'settings', label: 'Settings', action: 'openSettings' },

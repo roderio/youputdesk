@@ -1,7 +1,8 @@
 # Privacy
 
-YouputDesk has **no accounts, no analytics, no telemetry and no servers of its own**. Nothing about you is
-collected by the people who make it.
+YouputDesk has **no accounts, no analytics and no telemetry**. Its only server is the optional Listening Rooms relay,
+which is used just while you're in a room and keeps nothing after it ends. Nothing about you is collected by the
+people who make it.
 
 ## What stays on your PC
 
@@ -24,6 +25,7 @@ instead.
 | **lrclib.net** | Only if **Online lyrics** is on, when you view lyrics for a song that isn't cached | The song title, artist, album and length. Nothing about you |
 | **unison.betterlyrics.org** | Only if **Online lyrics** and **Word-by-word lyrics** are on: when you view lyrics for a song Unison hasn't been asked about yet, when you press **Try again**, and about once a week for songs you view again, to check their saved lyrics | The song's YouTube video ID. Nothing about you |
 | **Discord** | Only if **Show what I'm listening to on Discord** is on (off by default) | The current song, artist and cover, sent to the Discord app on your PC, which shows it on your profile |
+| **YouputDesk rooms relay** (Cloudflare Workers) | Only if **Listening rooms** is on, while you're in a room | A random ID for this app, the name you choose, and the room's songs (YouTube video ID, title, artist, length), queue and playback (play, pause, position, ads). Kept only while the room exists; nothing is logged |
 | **GitHub** | Only if **Automatic updates** is on (installed version only) | A request for the latest version number, then the update download |
 
 None of the optional features run until you've made your choice on the privacy screen shown the first time

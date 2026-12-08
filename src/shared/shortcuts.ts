@@ -30,6 +30,7 @@ export const ACTIONS = {
   openThemes: { label: 'Open themes', group: 'Panels', accelerator: 'Ctrl+T', global: false },
   openShortcuts: { label: 'Edit shortcuts', group: 'Panels', accelerator: 'Ctrl+K', global: false },
   openSettings: { label: 'Open settings', group: 'Panels', accelerator: 'Ctrl+,', global: false },
+  openRoom: { label: 'Open listening room', group: 'Panels', accelerator: '', global: false },
   cheatSheet: { label: 'Shortcut cheat sheet', group: 'App', accelerator: 'Ctrl+/', global: false },
   toggleWindow: { label: 'Show / hide window', group: 'App', accelerator: 'Ctrl+Alt+M', global: true },
   miniPlayer: { label: 'Mini player', group: 'App', accelerator: 'Ctrl+Alt+P', global: true },

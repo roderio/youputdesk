@@ -21,7 +21,7 @@ const member = (who: Who, role: Member['role'], now: number): Member => ({
   continuedWithout: false,
 })
 
-export const findMember = (room: Room, id: string): Member | undefined => room.members.find((m) => m.id === id)
+export const findMember = (room: Pick<Room, 'members'>, id: string): Member | undefined => room.members.find((m) => m.id === id)
 
 export function newRoom(id: string, host: Who, now: number): Room {
   return {
@@ -36,7 +36,8 @@ export function newRoom(id: string, host: Who, now: number): Room {
   }
 }
 
-export function can(room: Room, id: string, action: Permission): boolean {
+/** Works on a room or on a member's view of it. */
+export function can(room: Pick<Room, 'members' | 'everyoneControls'>, id: string, action: Permission): boolean {
   const m = findMember(room, id)
   if (!m) return false
   if (m.role === 'host') return true

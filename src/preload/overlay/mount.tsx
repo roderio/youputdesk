@@ -16,6 +16,7 @@ import { CheatSheet, Privacy, Welcome, WhatsNew } from './Modals'
 import { SettingsPanel } from './SettingsPanel'
 import { ShortcutsPanel } from './ShortcutsPanel'
 import { ThemesPanel } from './ThemesPanel'
+import { RoomPanel } from './RoomPanel'
 import { PANELS, Toolbar } from './Toolbar'
 import { STYLES } from './styles'
 
@@ -41,6 +42,7 @@ function Drawer() {
       <div class="drawer-content">
         {shown === 'eq' && <EqPanel />}
         {shown === 'lyrics' && <LyricsPanel />}
+        {shown === 'room' && <RoomPanel />}
         {shown === 'themes' && <ThemesPanel />}
         {shown === 'shortcuts' && <ShortcutsPanel />}
         {shown === 'settings' && <SettingsPanel />}

@@ -211,6 +211,30 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .lyrics-note { color: var(--faint) !important; font-size: 12px; font-weight: 500 !important; margin-bottom: 8px; }
 .lyrics-pad { height: 35%; }
 .lyrics-empty .actions { justify-content: center; }
+/* Listening Rooms. */
+.room .faint, .room-song .faint, .room-member .faint { color: var(--faint); font-size: 12px; }
+.room-intro { color: var(--muted); line-height: 1.45; margin: 0 2px 8px; }
+.room .row .text { max-width: 180px; }
+.room-error { display: flex; align-items: center; gap: 6px; color: var(--text); background: rgba(255, 180, 0, 0.12); border-radius: 10px; padding: 8px 10px; }
+.room-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.room-head { display: flex; align-items: center; gap: 8px; }
+.room-head h3 { font-size: 15px; font-weight: 600; }
+.room-head .spacer, .room-member .spacer { flex: 1; }
+.room-members { display: flex; flex-direction: column; gap: 2px; background: var(--raise); border-radius: 14px; padding: 6px; }
+.room-member { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.room-member .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.room-member .dot.on { background: #4ade80; }
+.room-member .who { font-weight: 500; }
+.room-member .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--text); }
+.room-menu { position: absolute; right: 6px; top: 34px; z-index: 3; display: flex; flex-direction: column; min-width: 170px; padding: 4px; border-radius: 12px; background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+.room-menu button { text-align: left; padding: 8px 10px; border-radius: 8px; }
+.room-menu button:hover { background: var(--raise-2); }
+.room-menu button.danger { color: #ff8a80; }
+.room-song { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--raise); border-radius: 10px; margin-bottom: 2px; }
+.room-song .num { width: 18px; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
+.room-song .song-text { flex: 1; min-width: 0; }
+.room-song .song-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.room-song.now { background: color-mix(in srgb, var(--accent) 14%, var(--raise)); }
 .lyrics-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--muted); padding: 48px 12px; }
 .lyrics-skeleton { display: flex; flex-direction: column; gap: 14px; padding: 24px 4px; }
 .lyrics-skeleton span { height: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--raise) 0%, var(--raise-2) 50%, var(--raise) 100%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }

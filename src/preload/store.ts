@@ -5,8 +5,9 @@ import { IPC, type AdState, type DiscordStatus, type PlayerState } from '../shar
 import type { PageWritableKey, Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
 import type { Palette, Theme } from '../shared/themes'
+import type { RoomUi } from './room'
 
-export type Panel = 'eq' | 'lyrics' | 'themes' | 'shortcuts' | 'settings'
+export type Panel = 'eq' | 'lyrics' | 'room' | 'themes' | 'shortcuts' | 'settings'
 
 export interface Toast {
   id: number
@@ -33,6 +34,10 @@ export interface UiState {
   /** A shortcut field is capturing keys, so in-app shortcuts must not fire. */
   recording: boolean
   version: string
+  /** Listening Rooms. */
+  room: RoomUi
+  /** YouTube Music has a signed-in account; null until known. */
+  signedIn: boolean | null
 }
 
 let state: UiState

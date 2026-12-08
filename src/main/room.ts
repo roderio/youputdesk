@@ -37,6 +37,9 @@ let signedIn = false
 
 export const currentRoom = (): Readonly<Current> | null => current
 
+/** Development builds only: treat a test profile as signed in, so two local profiles can try rooms without Google accounts. */
+export const assumeSignedIn = (): boolean => !app.isPackaged && process.env.YOUPUTDESK_ROOM_ASSUME_SIGNED_IN === '1'
+
 const relayUrl = (): string => (!app.isPackaged && process.env.YOUPUTDESK_ROOM_RELAY) || ROOM_RELAY_URL
 
 function clientId(): string {
@@ -51,7 +54,7 @@ function clientId(): string {
 const toPage = (e: RoomEvent): void => ctx.main?.webContents.send(IPC.roomEvent, e)
 
 /** Rooms are on, YouTube Music is signed in, and there's a name to show. */
-const ready = (): boolean => allows(store.store, 'rooms') && signedIn && store.get('room.name').trim().length > 0
+const ready = (): boolean => allows(store.store, 'rooms') && (signedIn || assumeSignedIn()) && store.get('room.name').trim().length > 0
 
 export function joinRoom(roomId: string | 'new'): void {
   if (!ready()) return toPage({ t: 'left', reason: 'refused' })
@@ -158,7 +161,7 @@ export function setupRoom(): void {
   ipcMain.on(IPC.signedIn, (e, value: unknown) => {
     if (!fromMain(e) || typeof value !== 'boolean') return
     signedIn = value
-    if (!value && current) {
+    if (!value && current && !assumeSignedIn()) {
       leaveRoom(false)
       end('signed-out')
     }
