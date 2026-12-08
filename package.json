@@ -46,6 +46,14 @@
   "build": {
     "appId": "com.youputdesk.app",
     "productName": "YouputDesk",
+    "protocols": [
+      {
+        "name": "YouputDesk",
+        "schemes": [
+          "youputdesk"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "build"

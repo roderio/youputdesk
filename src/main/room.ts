@@ -36,6 +36,8 @@ let pingTimer: NodeJS.Timeout | undefined
 let signedIn = false
 /** Relay clock minus ours, from the last relay message. */
 let lastOffset = 0
+/** A room from an invite link, kept until a join happens (or the app quits), so it survives the page reloading. */
+let invite: string | null = null
 
 export const currentRoom = (): Readonly<Current> | null => current
 
@@ -60,11 +62,18 @@ const ready = (): boolean => allows(store.store, 'rooms') && (signedIn || assume
 
 export function joinRoom(roomId: string | 'new'): void {
   if (!ready()) return toPage({ t: 'left', reason: 'refused' })
+  invite = null
   leaveRoom(false)
   const isNew = roomId === 'new'
   current = { roomId: isNew ? randomBytes(16).toString('base64url') : roomId, create: isNew, you: null, view: null }
   attempt = 0
   connect()
+}
+
+/** An invite link was opened: the page takes it from here (now, or when it next loads). */
+export function openInvite(roomId: string): void {
+  invite = current?.roomId === roomId ? null : roomId
+  ctx.main?.webContents.send(IPC.roomLink, roomId)
 }
 
 /** Leave the room, telling the relay when we can. */
@@ -168,6 +177,10 @@ export function setupRoom(): void {
     return current.create ? { t: 'connection', state: 'connecting' } : { t: 'pending', serverNow, serverOffset: lastOffset }
   })
   ipcMain.on(IPC.roomCommand, (e, m: unknown) => fromMain(e) && command(m))
+  ipcMain.handle(IPC.roomLinkGet, (e): string | null => (fromMain(e) ? invite : null))
+  ipcMain.on(IPC.roomLinkClear, (e) => {
+    if (fromMain(e)) invite = null
+  })
   ipcMain.on(IPC.signedIn, (e, value: unknown) => {
     if (!fromMain(e) || typeof value !== 'boolean') return
     signedIn = value

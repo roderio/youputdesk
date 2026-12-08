@@ -7,7 +7,7 @@ import { IPC, type RoomEvent } from '../shared/ipc'
 import type { ClientMessage, RoomView } from '../shared/room/protocol'
 import { SEL } from '../shared/selectors'
 import { isSignedIn } from './page'
-import { getState, setState, toast } from './store'
+import { getState, setState, subscribe, toast } from './store'
 
 export interface RoomUi {
   phase: 'idle' | 'connecting' | 'pending' | 'in' | 'reconnecting'
@@ -76,6 +76,40 @@ export const setPersonalPause = (on: boolean): void => {
   if (room().personalPause !== on) patch({ personalPause: on })
 }
 
+/** Rooms are on, YouTube Music is signed in, and there's a name to show: what main needs to join. */
+function canJoin(): boolean {
+  const { settings, signedIn } = getState()
+  return signedIn === true && settings.privacy.consented && settings.privacy.rooms && settings.room.name.trim().length > 0
+}
+
+/** Join the room from an invite as soon as everything's in place. Waits a tick so settings just changed reach main first. */
+function tryInvite(): void {
+  setTimeout(() => {
+    const { pendingLink, phase } = room()
+    if (pendingLink && phase === 'idle' && canJoin()) joinRoom(pendingLink)
+  }, 0)
+}
+
+/** An invite link was opened: show the Room tab, and join now or once the person is ready. */
+function acceptInvite(roomId: string): void {
+  const r = room()
+  setState({ panel: 'room' })
+  if (r.view?.id === roomId && r.phase !== 'idle') return
+  if (r.phase !== 'idle') {
+    patch({ pendingLink: roomId })
+    toast('Leave this room and join the one you were invited to?', 'people', { label: 'Join', run: () => joinRoom(roomId) })
+    return
+  }
+  patch({ pendingLink: roomId })
+  tryInvite()
+}
+
+/** "Not now" on a waiting invite. */
+export function dropInvite(): void {
+  patch({ pendingLink: null })
+  ipcRenderer.send(IPC.roomLinkClear)
+}
+
 /** Click YouTube Music's own Sign in button; the app takes the sign-in from there. */
 export function signIn(): void {
   document.querySelector<HTMLElement>(SEL.signInButton)?.click()
@@ -117,8 +151,9 @@ function watchSignIn(assume: boolean): void {
     const now = assume ? true : isSignedIn()
     if (now === null || now === last) return
     last = now
-    setState({ signedIn: now })
+    // Main first: an invite waiting on sign-in joins as soon as the page sees it, and main must agree by then.
     ipcRenderer.send(IPC.signedIn, now)
+    setState({ signedIn: now })
   }
   check()
   setInterval(check, 3000)
@@ -130,4 +165,13 @@ export function setupRoomPage(assumeSignedIn = false): void {
   // Main stays in the room across page loads; pick up where it is.
   ipcRenderer.invoke(IPC.roomResume).then((ev: RoomEvent | null) => ev && room().phase === 'idle' && received(ev))
   watchSignIn(assumeSignedIn)
+  // Invites: one opened now, or one still waiting from before this page loaded (signing in reloads it).
+  ipcRenderer.on(IPC.roomLink, (_e, roomId: unknown) => typeof roomId === 'string' && acceptInvite(roomId))
+  ipcRenderer.invoke(IPC.roomLinkGet).then((roomId: string | null) => roomId && acceptInvite(roomId))
+  let wasReady = false
+  subscribe(() => {
+    const ready = canJoin()
+    if (ready && !wasReady) tryInvite()
+    wasReady = ready
+  })
 }

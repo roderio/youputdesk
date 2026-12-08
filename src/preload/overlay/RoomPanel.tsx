@@ -5,7 +5,7 @@ import { can, findMember } from '../../shared/room/members'
 import type { RoomView } from '../../shared/room/protocol'
 import type { JoinMode, Member, QueueItem } from '../../shared/room/types'
 import { canAddCurrent, memberActions, rowActions } from '../../shared/room/ui'
-import { leaveRoom, sendRoom, setPersonalPause, signIn, startRoom } from '../room'
+import { dropInvite, joinRoom, leaveRoom, sendRoom, setPersonalPause, signIn, startRoom } from '../room'
 import { toast, updateSettings, useUi } from '../store'
 import { Icon } from './icons'
 import { PRIVACY_TEXT } from './Modals'
@@ -33,26 +33,46 @@ function Start() {
   const name = useUi((s) => s.settings.room.name)
   const error = useUi((s) => s.room.error)
   const phase = useUi((s) => s.room.phase)
+  const invite = useUi((s) => s.room.pendingLink)
   const [draft, setDraft] = useState(name)
   const ready = draft.trim().length > 0
   const start = () => {
     updateSettings('room', { name: draft.trim().slice(0, 32) })
     startRoom()
   }
+  const join = () => {
+    if (!invite) return
+    updateSettings('room', { name: draft.trim().slice(0, 32) })
+    // After the name reaches main.
+    setTimeout(() => joinRoom(invite), 0)
+  }
   return (
     <div class="panel-body room">
       <Section title="Listening room">
-        <p class="room-intro">Listen together: everyone hears the same song at the same moment, each from their own YouTube Music.</p>
+        <p class="room-intro">
+          {invite
+            ? "You're invited to a listening room. Add the name others will see, then join."
+            : 'Listen together: everyone hears the same song at the same moment, each from their own YouTube Music.'}
+        </p>
         <Row icon="people" title="Your name in rooms" hint="What others in the room see">
           <input class="text" maxLength={32} value={draft} placeholder="Your name" aria-label="Your name in rooms"
             onInput={(e) => setDraft((e.target as HTMLInputElement).value)} onBlur={() => updateSettings('room', { name: draft.trim().slice(0, 32) })} />
         </Row>
       </Section>
       {error && <p class="room-error" role="alert"><Icon name="info" size={16} /> {error}</p>}
-      <div class="room-actions">
-        <Button primary icon="add" disabled={!ready || phase === 'connecting'} onClick={start}>{phase === 'connecting' ? 'Starting…' : 'Start a room'}</Button>
-      </div>
-      <p class="hint">To join a friend's room, click Join room on their Discord status, or open their invite link.</p>
+      {invite ? (
+        <div class="room-actions">
+          <Button primary icon="people" disabled={!ready || phase === 'connecting'} onClick={join}>{phase === 'connecting' ? 'Joining…' : 'Join room'}</Button>
+          <Button onClick={dropInvite}>Not now</Button>
+        </div>
+      ) : (
+        <>
+          <div class="room-actions">
+            <Button primary icon="add" disabled={!ready || phase === 'connecting'} onClick={start}>{phase === 'connecting' ? 'Starting…' : 'Start a room'}</Button>
+          </div>
+          <p class="hint">To join a friend's room, click Join room on their Discord status, or open their invite link.</p>
+        </>
+      )}
     </div>
   )
 }
@@ -200,18 +220,26 @@ export function RoomPanel() {
   const roomsOn = useUi((s) => s.settings.privacy.rooms)
   const signedIn = useUi((s) => s.signedIn)
   const r = useUi((s) => s.room)
+  const invite = r.pendingLink && r.phase === 'idle'
+  const notNow = invite && <Button onClick={dropInvite}>Not now</Button>
 
   if (signedIn === false) {
     return (
-      <Empty icon="people" text="Listening rooms need a YouTube Music account. Sign in to start or join one.">
+      <Empty icon="people" text={invite
+        ? "You're invited to a listening room. Rooms need a YouTube Music account: sign in, and you'll join right after."
+        : 'Listening rooms need a YouTube Music account. Sign in to start or join one.'}>
         <Button primary onClick={signIn}>Sign in</Button>
+        {notNow}
       </Empty>
     )
   }
   if (!consented || !roomsOn) {
     return (
-      <Empty icon="people" text={`${PRIVACY_TEXT.rooms.title}. ${PRIVACY_TEXT.rooms.hint}.`}>
+      <Empty icon="people" text={invite
+        ? `You're invited to a listening room. Turn on rooms to join it. ${PRIVACY_TEXT.rooms.hint}.`
+        : `${PRIVACY_TEXT.rooms.title}. ${PRIVACY_TEXT.rooms.hint}.`}>
         <Button primary onClick={() => updateSettings('privacy', { rooms: true })} disabled={!consented}>Turn on rooms</Button>
+        {notNow}
       </Empty>
     )
   }

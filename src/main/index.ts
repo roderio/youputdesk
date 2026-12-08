@@ -6,6 +6,7 @@ import { ctx, showMainWindow } from './context'
 import { confirmDeleteAllData } from './data'
 import { setupDiscord } from './discord'
 import { setupIpc } from './ipc'
+import { handleSecondInstance, setupLinks } from './links'
 import { setupMiniPlayer } from './mini'
 import { setupNotifications } from './notifications'
 import { setupPalette } from './palette'
@@ -82,7 +83,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   // While the updater window is up, the app isn't ready to show yet.
-  app.on('second-instance', () => (isSplashOpen() ? focusSplash() : showMainWindow()))
+  app.on('second-instance', (_e, argv) => {
+    if (handleSecondInstance(argv)) return
+    if (isSplashOpen()) focusSplash()
+    else showMainWindow()
+  })
 
   app.whenReady().then(() => {
     setupIdentity()
@@ -109,6 +114,7 @@ if (!app.requestSingleInstanceLock()) {
     setupPalette()
     setupDiscord()
     setupRoom()
+    setupLinks()
   })
 
   app.on('before-quit', () => (ctx.quitting = true))

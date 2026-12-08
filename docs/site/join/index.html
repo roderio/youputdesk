@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join a listening room · YouputDesk</title>
+  <meta name="description" content="Opens a YouputDesk listening room invite.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/png" href="../icon.png">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#170f20">
+  <link rel="preload" href="../fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .join { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
+    .join h1 { margin: 0 0 16px; }
+    .join [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../"><img src="../icon.png" alt="" width="28" height="28"> YouputDesk</a>
+  </header>
+
+  <main>
+    <section class="join" aria-live="polite">
+      <h1 id="title">Opening YouputDesk…</h1>
+      <p class="lede" id="text">Your browser may ask whether to open YouputDesk. Allow it to join the listening room.</p>
+      <div class="cta" id="actions">
+        <a class="button" id="open" href="../">Open YouputDesk</a>
+        <p class="meta later" id="later" hidden>Don't have it? <a href="../#install">Download YouputDesk</a>, then open this link again.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // The room ID rides after #, so it never reaches the web server. Same shape the app accepts.
+      var id = location.hash.slice(1);
+      if (!/^[A-Za-z0-9_-]{22}$/.test(id)) {
+        document.getElementById('title').textContent = 'This invite link is incomplete.';
+        document.getElementById('text').textContent = 'Ask whoever sent it to copy the invite link again from the Room tab in YouputDesk.';
+        document.getElementById('open').hidden = true;
+        return;
+      }
+      var link = 'youputdesk://join/' + id;
+      document.getElementById('open').href = link;
+      location.href = link;
+      setTimeout(function () { document.getElementById('later').hidden = false; }, 2000);
+    })();
+  </script>
+</body>
+</html>

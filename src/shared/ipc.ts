@@ -120,6 +120,12 @@ export const IPC = {
   roomEvent: 'room:event',
   /** page → main (invoke): the room we're in, as a welcome RoomEvent, or null. A reloaded page picks up from here. */
   roomResume: 'room:resume',
+  /** main → page: an invite link was opened (payload: room ID). The page opens the Room tab and joins once it can. */
+  roomLink: 'room:link',
+  /** page → main (invoke): the invite still waiting to be joined, or null. It outlives page loads (signing in reloads). */
+  roomLinkGet: 'room:link-get',
+  /** page → main: the person set the waiting invite aside ("Not now"). */
+  roomLinkClear: 'room:link-clear',
   /** page → main: whether YouTube Music is signed in (rooms need an account). */
   signedIn: 'page:signed-in',
   /** updater window ↔ main */
