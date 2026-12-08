@@ -8,7 +8,7 @@ import { SEL } from '../../shared/selectors'
 import { registerClickThrough } from '../ads'
 import { getState, setState, subscribe, useUi } from '../store'
 import { accentOf } from '../theme'
-import { AdBanner, Announcer, Toasts } from './Ambient'
+import { AdBanner, Announcer, RoomWaitBanner, Toasts } from './Ambient'
 import { EqPanel } from './EqPanel'
 import { Icon } from './icons'
 import { FullLyrics, LyricsPanel } from './Lyrics'
@@ -61,6 +61,7 @@ function Overlay() {
   return (
     <>
       <AdBanner />
+      <RoomWaitBanner />
       <Drawer />
       {fullLyrics && <FullLyrics />}
       {cheatSheet && <CheatSheet />}

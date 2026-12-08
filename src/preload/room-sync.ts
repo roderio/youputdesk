@@ -4,6 +4,7 @@
  */
 import type { PlayerState } from '../shared/ipc'
 import { syncStep, type SyncLocal } from '../shared/room/sync'
+import { readAdInfo } from './ads'
 import { loadVideo, playerCommand, playerVideo, readPlayer } from './page'
 import { inRoom, sendRoom, serverNow } from './room'
 import { getState, subscribe, toast } from './store'
@@ -12,6 +13,8 @@ import { getState, subscribe, toast } from './store'
 const CANT_PLAY_MS = 10_000
 /** Steps per run: enough for pause, report loaded, seek back. */
 const MAX_STEPS = 4
+/** While an ad runs, it's reported again this often, so everyone's countdown stays right. */
+const AD_REPORT_MS = 5_000
 
 const CANT_PLAY_TEXT = "This song isn't available on your account. You'll rejoin at the next one."
 
@@ -24,6 +27,9 @@ interface Memory {
   loading: { videoId: string; seq: number; at: number } | null
   /** In a silent room, the song the host's player had when the room went quiet; a different one is played next. */
   silentFrom: { seq: number; videoId: string | null } | null
+  /** When this player's ad was last reported to the room, and how it could be skipped then. */
+  adReportedAt: number | null
+  adSkip: string
 }
 
 let memory: Memory | null = null
@@ -52,6 +58,22 @@ function keepGoing(m: Memory, player: PlayerState | null): void {
   sendRoom({ t: 'playNow', item: { videoId: player.videoId, title: player.title, artist: player.artist, duration: player.duration } })
 }
 
+/** Tells the room about this player's ad: when it starts, every few seconds while it runs, and when it ends. */
+function reportAd(m: Memory): void {
+  const ad = readAdInfo()
+  if (ad) {
+    // Reported again early when it becomes skippable, or YouTube shows its skip countdown after the first report.
+    const skip = ad.skippable ? 'now' : ad.skippableIn === null ? 'never' : 'later'
+    if (m.adReportedAt !== null && Date.now() - m.adReportedAt < AD_REPORT_MS && skip === m.adSkip) return
+    m.adReportedAt = Date.now()
+    m.adSkip = skip
+    sendRoom({ t: 'adStart', ...ad })
+  } else if (m.adReportedAt !== null) {
+    m.adReportedAt = null
+    sendRoom({ t: 'adEnd' })
+  }
+}
+
 /** Gives up on a song this player can't have: YouTube refuses it, or it never arrives. */
 function checkCantPlay(m: Memory, seq: number, videoId: string): boolean {
   const l = m.loading
@@ -78,10 +100,11 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
     return
   }
   if (memory?.roomId !== view.id) {
-    memory = { roomId: view.id, reported: { loaded: 0, ended: 0 }, sittingOut: null, loading: null, silentFrom: null }
+    memory = { roomId: view.id, reported: { loaded: 0, ended: 0 }, sittingOut: null, loading: null, silentFrom: null, adReportedAt: null, adSkip: '' }
   }
   const m = memory
   const pb = view.playback
+  reportAd(m)
   keepGoing(m, player)
   if (pb.item === null) return
   if (m.sittingOut !== null && m.sittingOut !== pb.seq) m.sittingOut = null

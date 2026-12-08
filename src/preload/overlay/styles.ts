@@ -359,6 +359,17 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .ad-banner.ready { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .ad-skip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent); color: #0b0b0b; font-weight: 600; padding: 6px 12px; border-radius: 999px; transition: transform 120ms; }
 .ad-skip:hover { transform: scale(1.04); }
+.room-wait {
+  position: absolute; top: 74px; left: 50%; transform: translateX(-50%); pointer-events: auto;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 22px; max-width: min(640px, 92vw);
+  background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  animation: drop-in 320ms var(--ease); font-size: 13.5px;
+}
+.room-wait.below { top: 128px; }
+.room-wait-line { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.room-wait-line > .icon { color: var(--accent); flex: none; }
+.room-wait-text { flex: 1; font-variant-numeric: tabular-nums; }
+.room-wait-line .btn { padding: 6px 12px; white-space: nowrap; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .toasts { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; }

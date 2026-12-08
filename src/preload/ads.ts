@@ -1,6 +1,7 @@
 /** Watches for ads on free accounts. Premium accounts never see ads, so this simply stays idle. */
 import { ipcRenderer } from 'electron'
 import { IPC, type AdState } from '../shared/ipc'
+import { skipCountdown } from '../shared/room/wait'
 import { AD_CLASS, SEL } from '../shared/selectors'
 
 function skipButton(): HTMLElement | null {
@@ -12,6 +13,17 @@ function skipButton(): HTMLElement | null {
 }
 
 const adPlaying = (): boolean => !!document.querySelector(SEL.player)?.classList.contains(AD_CLASS)
+/** The ad playing now, for the room: seconds left, and whether or when it can be skipped. Null without an ad. */
+export function readAdInfo(): { timeLeft: number; skippable: boolean; skippableIn: number | null } | null {
+  if (!adPlaying()) return null
+  // During an ad the player's video element is the ad.
+  const video = document.querySelector<HTMLVideoElement>(SEL.video)
+  const timeLeft = video && Number.isFinite(video.duration) ? Math.min(3600, Math.max(0, video.duration - video.currentTime)) : 0
+  const skippable = !!skipButton()
+  const countdown = skippable ? null : skipCountdown(document.querySelector(SEL.adSkipCountdown)?.textContent)
+  return { timeLeft, skippable, skippableIn: countdown === null ? null : Math.min(3600, countdown) }
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Gone means it worked: the ad ended, or at least its Skip button did. */

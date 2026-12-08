@@ -1,7 +1,9 @@
-/** Lightweight UI that floats over the page: the ad banner and toasts. */
+/** Lightweight UI that floats over the page: the ad banner, the room's ad wait, and toasts. */
 import { useEffect, useState } from 'preact/hooks'
+import { waitLines } from '../../shared/room/wait'
 import { prettyAccelerator } from '../../shared/shortcuts'
 import { runAction } from '../actions'
+import { inRoom, sendRoom, serverNow } from '../room'
 import { getState, useUi } from '../store'
 import { Icon } from './icons'
 import { Keys } from './ui'
@@ -28,6 +30,62 @@ export function AdBanner() {
         </span>
       )}
     </div>
+  )
+}
+
+/**
+ * While the room waits for someone's ad, everyone sees who it's waiting for and how long, with "Continue without"
+ * for those allowed to press it. The person in the ad is told everyone's waiting.
+ */
+export function RoomWaitBanner() {
+  const room = useUi((s) => s.room)
+  const ownAd = useUi((s) => s.ad)
+  const adBannerOn = useUi((s) => s.settings.notifications.ads)
+  const announce = useUi((s) => s.settings.accessibility.announce)
+  const [, setTick] = useState(0)
+  const [spoken, setSpoken] = useState('')
+
+  const lines = inRoom() && room.view?.playback.item && room.you ? waitLines(room.view, room.you, serverNow()) : []
+  const waiting = lines.length > 0
+  const first = lines[0]?.text ?? ''
+
+  // The countdowns move every second.
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => setTick((n) => n + 1), 1000)
+    return () => clearInterval(timer)
+  }, [waiting])
+
+  // Said once as the wait starts, not on every countdown step.
+  useEffect(() => {
+    if (!waiting) return setSpoken('')
+    if (announce) setSpoken(first.startsWith('Everyone') ? first : `The room is ${first.split(' · ')[0].toLowerCase()}`)
+  }, [waiting])
+
+  if (!waiting) return <div class="sr-only" aria-live="polite">{spoken}</div>
+  const name = (id: string) => room.view?.members.find((m) => m.id === id)?.name ?? ''
+  return (
+    <>
+      <div class={`room-wait ${ownAd.active && adBannerOn ? 'below' : ''}`} role="group" aria-label="The room is waiting">
+        {lines.map((l) => (
+          <div class="room-wait-line" key={l.id}>
+            <Icon name="people" size={16} />
+            <span class="room-wait-text">{l.text}</span>
+            {l.id === room.you && ownAd.skippable && (
+              <button type="button" class="ad-skip" onClick={() => runAction('skipAd')}>
+                Skip <Icon name="next" size={16} />
+              </button>
+            )}
+            {l.canContinue && (
+              <button type="button" class="btn" onClick={() => sendRoom({ t: 'continueWithout', id: l.id })}>
+                Continue without {name(l.id)}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div class="sr-only" aria-live="polite">{spoken}</div>
+    </>
   )
 }
 

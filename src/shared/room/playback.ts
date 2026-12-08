@@ -149,11 +149,17 @@ export function adEnd(room: Room, by: string, now: number): Result {
  * waited on is the host, or when no host or officer is connected and free of ads to press it.
  */
 export function continueWithout(room: Room, by: string, target: string, now: number): Result {
-  const t = findMember(room, target)
-  if (!findMember(room, by) || !t) return fail('unknown-member')
-  const someoneInCharge = room.members.some((m) => m.connected && (m.role === 'host' || m.role === 'officer') && m.ad === null)
-  if (!can(room, by, 'continueWithout') && t.role !== 'host' && someoneInCharge) return fail('not-allowed')
+  if (!findMember(room, by) || !findMember(room, target)) return fail('unknown-member')
+  if (!mayContinueWithout(room, by, target)) return fail('not-allowed')
   return okResult(settle(patchMember(room, target, { continuedWithout: true }), now))
+}
+
+/** The rule behind continueWithout, for showing the button only to those it will work for. */
+export function mayContinueWithout(room: Pick<Room, 'members' | 'everyoneControls'>, by: string, target: string): boolean {
+  const t = findMember(room, target)
+  if (!t || !findMember(room, by)) return false
+  const someoneInCharge = room.members.some((m) => m.connected && (m.role === 'host' || m.role === 'officer') && m.ad === null)
+  return can(room, by, 'continueWithout') || t.role === 'host' || !someoneInCharge
 }
 
 /** Timers: ends the load hold when it runs out, and catches holds that ended because someone dropped. */

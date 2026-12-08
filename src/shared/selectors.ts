@@ -20,6 +20,8 @@ export const SEL = {
     'button[id^="skip-button"]',
     '.ytp-ad-skip-button-container button',
   ].join(', '),
+  /** The "You can skip to video in 5" countdown on an ad that can be skipped later. */
+  adSkipCountdown: '.ytp-preview-ad__text, .ytp-ad-preview-text-modern, .ytp-ad-preview-text',
   /**
    * Shuffle / repeat. YTM A/B-tests two player layouts: the classic player bar (buttons with
    * these classes, repeat state in its \`repeat-mode\` attribute) and a newer one where the two
