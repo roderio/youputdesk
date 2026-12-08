@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isOfflineError, retryDelay } from '../src/shared/offline'
+import { isOfflineError, retryDelay, showsOfflineScreen } from '../src/shared/offline'
 
 describe('isOfflineError', () => {
   it('counts failures to reach the network', () => {
@@ -29,6 +29,23 @@ describe('isOfflineError', () => {
       -301, // DISALLOWED_URL_SCHEME
       -310, // TOO_MANY_REDIRECTS
     ]) expect(isOfflineError(code), String(code)).toBe(false)
+  })
+})
+
+describe('showsOfflineScreen', () => {
+  it('shows for network failures', () => {
+    expect(showsOfflineScreen(-106, false)).toBe(true)
+  })
+  it("doesn't show for other failures", () => {
+    expect(showsOfflineScreen(-202, false)).toBe(false)
+  })
+  it('stays up when a retry fails some other way, rather than leaving a blank window', () => {
+    expect(showsOfflineScreen(-202, true)).toBe(true)
+    expect(showsOfflineScreen(-105, true)).toBe(true)
+  })
+  it('never counts aborted loads', () => {
+    expect(showsOfflineScreen(-3, false)).toBe(false)
+    expect(showsOfflineScreen(-3, true)).toBe(false)
   })
 })
 

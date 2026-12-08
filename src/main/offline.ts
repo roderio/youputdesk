@@ -10,7 +10,7 @@ import { ipcMain, nativeTheme, WebContentsView, type BrowserWindow } from 'elect
 import { join } from 'node:path'
 import { YTM_URL } from '../shared/config'
 import { IPC, type OfflineStatus } from '../shared/ipc'
-import { isOfflineError, retryDelay } from '../shared/offline'
+import { retryDelay, showsOfflineScreen } from '../shared/offline'
 import { isMainAllowed } from './navigation'
 
 /** Matches each theme's page background, so the view never flashes the other colour while it loads. */
@@ -91,7 +91,7 @@ export function setupOfflineScreen(win: BrowserWindow): void {
     failed = false
   })
   page.on('did-fail-load', (_e, code, _description, failedUrl, isMainFrame) => {
-    if (!isMainFrame || !isOfflineError(code)) return
+    if (!isMainFrame || !showsOfflineScreen(code, !!view)) return
     failed = true
     url = isMainAllowed(failedUrl) ? failedUrl : YTM_URL
     show()

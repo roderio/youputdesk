@@ -31,5 +31,16 @@ const OFFLINE_ERRORS = new Set([
  */
 export const isOfflineError = (code: number): boolean => OFFLINE_ERRORS.has(code)
 
+/** net::ERR_ABORTED: the load was cancelled or replaced by another one. */
+const ABORTED = -3
+
+/**
+ * Whether a failed main-page load shows the offline screen (or keeps it up). Once it's up, a retry that fails
+ * some other way (a captive portal's certificate error, say) keeps it up rather than leaving a blank window.
+ * Aborted loads never count.
+ */
+export const showsOfflineScreen = (code: number, showing: boolean): boolean =>
+  isOfflineError(code) || (showing && code !== ABORTED)
+
 /** How long to wait before the next automatic retry: 5 s, then 10 s, 20 s, and every 30 s after that. */
 export const retryDelay = (attempt: number): number => Math.min(5_000 * 2 ** attempt, 30_000)
