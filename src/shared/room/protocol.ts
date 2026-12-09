@@ -3,13 +3,11 @@
  * receives: parseClientMessage checks every field and keeps only the ones it knows.
  */
 import { can } from './members'
-import type { JoinMode, QueueItem, Room, RoomError } from './types'
+import type { JoinMode, NewItem, Room, RoomError } from './types'
 
 export const PROTOCOL_VERSION = 1
 /** Longer messages are refused before parsing. */
 export const MAX_MESSAGE_BYTES = 8 * 1024
-
-export type NewItem = Omit<QueueItem, 'uid' | 'addedBy'>
 
 export type ClientMessage =
   | { t: 'hello'; v: number; clientId: string; name: string; create?: boolean; key?: string }

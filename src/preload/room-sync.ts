@@ -6,7 +6,8 @@
  * Music's own keyboard shortcuts, clicking a song on the page) and runs those through the room's rules too.
  */
 import type { PlayerState } from '../shared/ipc'
-import type { NewItem, RoomView } from '../shared/room/protocol'
+import type { RoomView } from '../shared/room/protocol'
+import type { NewItem } from '../shared/room/types'
 import { positionAt } from '../shared/room/playback'
 import { pageStartBegins, syncStep, type SyncLocal } from '../shared/room/sync'
 import { adReport, adSkipState, type AdNow, type AdReported } from '../shared/room/wait'

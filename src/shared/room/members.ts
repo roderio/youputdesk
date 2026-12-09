@@ -1,7 +1,7 @@
 /** Who's in a room and what each person may do. Pure functions: each returns a new room and never changes the old one. */
 import { fail, GRACE_MS, MAX_MEMBERS, okResult, type JoinMode, type Member, type Result, type Room } from './types'
 
-export type Permission = 'control' | 'removeAny' | 'kick' | 'accept' | 'settings' | 'continueWithout'
+export type Permission = 'control' | 'removeAny' | 'kick' | 'accept' | 'settings' | 'continueWithout' | 'skip'
 
 interface Who {
   id: string
@@ -19,6 +19,7 @@ const member = (who: Who, role: Member['role'], now: number): Member => ({
   loaded: false,
   cantPlay: false,
   continuedWithout: false,
+  solo: false,
 })
 
 export const findMember = (room: Pick<Room, 'members'>, id: string): Member | undefined => room.members.find((m) => m.id === id)
@@ -34,6 +35,22 @@ export function newRoom(id: string, host: Who, now: number, inviteKey = ''): Roo
     banned: [],
     queue: [],
     playback: { item: null, seq: 0, playing: false, position: 0, at: now, loadHoldUntil: null, held: false },
+    repeat: 'off',
+    played: [],
+    voting: true,
+    votes: { skip: [], continue: {} },
+  }
+}
+
+/** Fills in what a room saved before these fields existed lacks, so old rooms keep working. */
+export function upgradeRoom(room: Room): Room {
+  return {
+    ...room,
+    repeat: room.repeat ?? 'off',
+    played: room.played ?? [],
+    voting: room.voting ?? true,
+    votes: room.votes ?? { skip: [], continue: {} },
+    members: room.members.map((m) => (m.solo === undefined ? { ...m, solo: false } : m)),
   }
 }
 
@@ -46,6 +63,7 @@ export function can(room: Pick<Room, 'members' | 'everyoneControls'>, id: string
     case 'control':
       return room.everyoneControls
     case 'removeAny':
+    case 'skip':
       return m.role === 'officer' || room.everyoneControls
     case 'kick':
     case 'accept':

@@ -39,6 +39,8 @@ export interface Member {
   cantPlay: boolean
   /** The room stopped waiting for them for the current song. */
   continuedWithout: boolean
+  /** Listening on their own: off the room's song, and not counted in its waiting or votes. */
+  solo: boolean
 }
 
 export interface QueueItem {
@@ -84,13 +86,44 @@ export interface Room {
   banned: string[]
   queue: QueueItem[]
   playback: Playback
+  /** What happens when the queue runs out: nothing, start it over from the played songs, or the same song again. */
+  repeat: 'off' | 'queue' | 'one'
+  /** Songs that have played, oldest first; they feed the queue when repeat is 'queue'. */
+  played: QueueItem[]
+  /** Whether skipping and continuing without someone need votes from members who can't just do it. */
+  voting: boolean
+  /** Member IDs who voted to skip the current song, and, per member being waited on, who voted to go on without them. */
+  votes: { skip: string[]; continue: Record<string, string[]> }
 }
 
-export type RoomError = 'not-allowed' | 'full' | 'banned' | 'needs-approval' | 'unknown-member' | 'bad-input' | 'stale'
+export type RoomError =
+  | 'not-allowed'
+  | 'full'
+  | 'banned'
+  | 'needs-approval'
+  | 'unknown-member'
+  | 'bad-input'
+  | 'stale'
+  | 'queue-full'
 
 export type Result = { ok: true; room: Room } | { ok: false; error: RoomError }
 
+/** A song to add; the relay gives it its uid and who added it. */
+export type NewItem = Omit<QueueItem, 'uid' | 'addedBy'>
+
+export type AddResult =
+  | { ok: true; room: Room; added: number; skipped: number; full: boolean }
+  | { ok: false; error: RoomError }
+
 export const MAX_MEMBERS = 10
+/** Most songs one add may carry. */
+export const MAX_ADD = 50
+/** Most songs waiting in the queue; the one playing doesn't count. */
+export const MAX_QUEUE = 200
+/** Most songs kept in `played`. */
+export const MAX_PLAYED = 200
+/** Votes needed to skip, or to go on without someone, when fewer people are in the room than this: all of them. */
+export const MIN_VOTES = 2
 /** A member whose connection dropped stays this long, ms. */
 export const GRACE_MS = 30_000
 /** A new song waits at most this long for everyone to load it, ms. */

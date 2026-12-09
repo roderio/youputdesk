@@ -3,9 +3,11 @@
  * LOAD_HOLD_MS) for everyone to load it, and the whole room waits while anyone is in an ad. Pure functions.
  */
 import { can, findMember } from './members'
-import { fail, LOAD_HOLD_MS, okResult, type AdInfo, type Member, type Playback, type QueueItem, type Result, type Room } from './types'
-
-type NewItem = Omit<QueueItem, 'uid' | 'addedBy'>
+import {
+  fail, LOAD_HOLD_MS, MAX_ADD, MAX_QUEUE, okResult,
+  type AddResult, type AdInfo, type Member, type NewItem, type Playback, type QueueItem, type Result, type Room,
+} from './types'
+import type { Permission } from './members'
 
 /** Where the song is at relay time `now`, in seconds. Stands still while paused or held. */
 export function positionAt(pb: Playback, now: number): number {
@@ -60,10 +62,10 @@ const nextSong = (room: Room, now: number): Room => {
 
 const validItem = (item: NewItem): boolean => Number.isFinite(item.duration) && item.duration > 0
 
-/** Checks shared by every playback command: a member with control, aimed at the song that's playing. */
-function controlled(room: Room, by: string, seq: number, run: () => Room): Result {
+/** Checks shared by every playback command: a member with the permission, aimed at the song that's playing. */
+function controlled(room: Room, by: string, seq: number, run: () => Room, permission: Permission = 'control'): Result {
   if (!findMember(room, by)) return fail('unknown-member')
-  if (!can(room, by, 'control')) return fail('not-allowed')
+  if (!can(room, by, permission)) return fail('not-allowed')
   if (seq !== room.playback.seq) return fail('stale')
   return okResult(run())
 }
@@ -83,9 +85,42 @@ const patchMember = (room: Room, id: string, change: Partial<Member>): Room => (
 export function add(room: Room, by: string, item: NewItem, uid: string, now: number): Result {
   if (!findMember(room, by)) return fail('unknown-member')
   if (!validItem(item)) return fail('bad-input')
+  if (room.queue.length >= MAX_QUEUE) return fail('queue-full')
   const queued: QueueItem = { ...item, uid, addedBy: by }
   if (room.playback.item === null) return okResult(newSong(room, queued, now))
   return okResult({ ...room, queue: [...room.queue, queued] })
+}
+
+/**
+ * Adds a batch in one pass. Songs already waiting (or repeated in the batch) are skipped unless `allowDuplicates`; the
+ * playing song may be added again. Stops at MAX_QUEUE waiting and says so. A silent room starts the first one added.
+ */
+export function addMany(room: Room, by: string, items: NewItem[], uids: string[], now: number, allowDuplicates = false): AddResult {
+  if (!findMember(room, by)) return { ok: false, error: 'unknown-member' }
+  if (items.length < 1 || items.length > MAX_ADD || uids.length !== items.length) return { ok: false, error: 'bad-input' }
+  const seen = new Set(room.queue.map((q) => q.videoId))
+  const added: QueueItem[] = []
+  let skipped = 0
+  let full = false
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
+    if (!validItem(item) || (!allowDuplicates && seen.has(item.videoId))) {
+      skipped++
+      continue
+    }
+    if (room.queue.length + added.length >= MAX_QUEUE) {
+      full = true
+      break
+    }
+    seen.add(item.videoId)
+    added.push({ ...item, uid: uids[i], addedBy: by })
+  }
+  if (added.length === 0) return { ok: true, room, added: 0, skipped, full }
+  const silent = room.playback.item === null
+  const next = silent ? added[0] : null
+  const queue = silent ? room.queue.concat(added.slice(1)) : room.queue.concat(added)
+  const grown = { ...room, queue }
+  return { ok: true, room: next ? newSong(grown, next, now) : grown, added: added.length, skipped, full }
 }
 
 export function remove(room: Room, by: string, uid: string): Result {
@@ -117,7 +152,8 @@ export const seek = (room: Room, by: string, seq: number, position: number, now:
     return { ...room, playback: { ...room.playback, position: Math.max(0, Math.min(max, position)), at: now } }
   })
 
-export const skip = (room: Room, by: string, seq: number, now: number): Result => controlled(room, by, seq, () => nextSong(room, now))
+export const skip = (room: Room, by: string, seq: number, now: number): Result =>
+  controlled(room, by, seq, () => nextSong(room, now), 'skip')
 
 /** Someone with control started a song from the page: it plays for everyone now; the queue stays as it was. */
 export function playNow(room: Room, by: string, item: NewItem, uid: string, now: number): Result {
