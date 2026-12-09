@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Hub, type HubIO } from '../relay/src/hub'
+import { Hub, type Conn, type HubIO } from '../relay/src/hub'
 import type { Room } from '../src/shared/room/types'
 
 const ID = 'AAAAAAAAAAAAAAAAAAAAAA'
@@ -18,6 +18,12 @@ class FakeIO implements HubIO {
   setAlarm = (at: number | null) => void (this.alarm = at)
   now = () => this.t
   uid = () => `u${++this.n}`
+  newKey = () => 'invite-key-0123456789'
+  /** Plain by default so the tests read naturally; the member-ID tests swap in a one-way derivation. */
+  memberId = (secret: string, _roomId: string) => secret
+  /** What the Durable Object would have stored on each socket. */
+  remembered = new Map<string, Conn>()
+  remember = (conn: string, info: Conn) => void this.remembered.set(conn, structuredClone(info))
   to = (conn: string) => this.sent.filter((s) => s.conn === conn).map((s) => s.msg)
   last = (conn: string) => this.to(conn).at(-1)
   clear = () => void (this.sent = [])
@@ -102,6 +108,48 @@ describe('joining', () => {
     // The old connection closing late doesn't mark the host as gone.
     hub.closed('c1')
     expect(io.last('c9').view.members[0].connected).toBe(true)
+  })
+})
+
+describe('invite key', () => {
+  it('lets a hand-shared link into an invite-only room and makes a keyless one ask', () => {
+    started()
+    say(hub, 'c1', { t: 'setMode', mode: 'invite' })
+    const key = io.last('c1').view.inviteKey
+    expect(key).toBeTruthy()
+    hub.open(ID, 'c2')
+    say(hub, 'c2', { ...hello('s', 'Sam'), key })
+    expect(io.last('c2')).toMatchObject({ t: 'welcome', you: 's' })
+    hub.open(ID, 'c3')
+    say(hub, 'c3', hello('x', 'Stranger'))
+    expect(io.last('c3')).toMatchObject({ t: 'pending' })
+  })
+})
+
+describe('limits', () => {
+  it('turns away connections beyond 20 that have not said hello or are waiting to be let in', () => {
+    started()
+    for (let i = 0; i < 10; i++) {
+      hub.open(ID, `w${i}`)
+      say(hub, `w${i}`, hello(`s${i}`, `Stranger ${i}`))
+    }
+    for (let i = 0; i < 10; i++) hub.open(ID, `q${i}`)
+    expect(io.closed).toEqual([])
+    hub.open(ID, 'extra')
+    expect(io.closed).toEqual(['extra'])
+    // Members' own connections don't count.
+    say(hub, 'c1', { t: 'accept', id: 's0' })
+    hub.open(ID, 'next')
+    expect(io.closed).toEqual(['extra'])
+  })
+
+  it('hangs up on a connection that says nothing for 10 seconds', () => {
+    started()
+    hub.open(ID, 'quiet')
+    expect(io.alarm).toBe(io.t + 10_000)
+    io.t += 10_000
+    hub.alarm()
+    expect(io.closed).toEqual(['quiet'])
   })
 })
 
@@ -203,13 +251,29 @@ describe('restarting', () => {
 })
 
 describe('waking from hibernation', () => {
+  it('keeps a member let in by someone else, from what was stored on their socket', () => {
+    started()
+    hub.open(ID, 'c2')
+    say(hub, 'c2', hello('s', 'Sam'))
+    say(hub, 'c1', { t: 'accept', id: 's' })
+    // Wake with only what each socket carried.
+    const hub2 = new Hub(io)
+    for (const [conn, info] of io.remembered) hub2.reattach(conn, info)
+    const live = [...io.remembered.values()].filter((c) => c.memberId && !c.pending).map((c) => c.memberId!)
+    hub2.restore(structuredClone(io.saved.at(-1)!), live)
+    io.clear()
+    say(hub2, 'c2', { t: 'add', item })
+    expect(io.last('c2')).toMatchObject({ t: 'view' })
+    expect(io.last('c2').view.members.map((m: any) => [m.name, m.connected])).toEqual([['Host', true], ['Sam', true]])
+  })
+
   it('keeps members whose connections are still open', () => {
     started()
     say(hub, 'c1', { t: 'setMode', mode: 'public' })
     hub.open(ID, 'c2')
     say(hub, 'c2', hello('s', 'Sam'))
     const hub2 = new Hub(io)
-    hub2.reattach('c1', { clientId: 'h', pending: false })
+    hub2.reattach('c1', { memberId: 'h', pending: false, openedAt: io.t })
     hub2.restore(structuredClone(io.saved.at(-1)!), ['h'])
     io.clear()
     say(hub2, 'c1', { t: 'ping' })
@@ -218,5 +282,37 @@ describe('waking from hibernation', () => {
     io.t += 30_000
     hub2.alarm()
     expect(io.last('c1').view.members.map((m: any) => m.id)).toEqual(['h'])
+  })
+})
+
+describe('member IDs', () => {
+  /** Like the relay: a one-way, per-room ID made from the app's secret. */
+  const derive = (secret: string, roomId: string) => `p-${[...`${roomId}:${secret}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)}`
+  beforeEach(() => {
+    io.memberId = derive
+  })
+
+  it("never shows anyone an app's secret, only its member ID", () => {
+    hub.open(ID, 'c1')
+    say(hub, 'c1', hello('host-secret', 'Host', true))
+    say(hub, 'c1', { t: 'setMode', mode: 'public' })
+    hub.open(ID, 'c2')
+    say(hub, 'c2', hello('sam-secret', 'Sam'))
+    const all = JSON.stringify(io.sent)
+    expect(all).not.toContain('host-secret')
+    expect(all).not.toContain('sam-secret')
+    expect(io.to('c1')[0]).toMatchObject({ t: 'welcome', you: derive('host-secret', ID) })
+  })
+
+  it("can't become the host by saying hello with the host's member ID", () => {
+    hub.open(ID, 'c1')
+    say(hub, 'c1', hello('host-secret', 'Host', true))
+    say(hub, 'c1', { t: 'setMode', mode: 'public' })
+    const hostId = io.last('c1').view.members[0].id
+    hub.open(ID, 'c2')
+    say(hub, 'c2', hello(hostId, 'Mallory'))
+    const members = io.last('c1').view.members.map((m: any) => [m.name, m.role])
+    expect(members).toEqual([['Host', 'host'], ['Mallory', 'member']])
+    expect(io.closed).not.toContain('c1')
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { join, newRoom, requestJoin, setMode, setRole, kick } from '../src/shared/room/members'
-import { parseClientMessage, serverMessage, viewFor, PROTOCOL_VERSION } from '../src/shared/room/protocol'
+import { parseClientMessage, serverMessage, viewFor, PROTOCOL_VERSION, isFinalRefusal } from '../src/shared/room/protocol'
 import type { Result, Room } from '../src/shared/room/types'
 
 const item = { videoId: 'dQw4w9WgXcQ', title: 'A song', artist: 'Someone', duration: 212 }
@@ -11,6 +11,7 @@ describe('parseClientMessage', () => {
     const valid = [
       { t: 'hello', v: 1, clientId: 'c-1', name: 'Sam', create: true },
       { t: 'hello', v: 1, clientId: 'c-1', name: 'Sam' },
+      { t: 'hello', v: 1, clientId: 'c-1', name: 'Sam', key: 'k3y-0123456789abcdef' },
       { t: 'leave' }, { t: 'adEnd' }, { t: 'ping' },
       { t: 'accept', id: 'x' }, { t: 'deny', id: 'x' }, { t: 'kick', id: 'x' }, { t: 'continueWithout', id: 'x' },
       { t: 'setRole', id: 'x', role: 'officer' }, { t: 'setRole', id: 'x', role: 'member' },
@@ -36,6 +37,8 @@ describe('parseClientMessage', () => {
       j({ t: 'hello', v: 1, clientId: 'c', name: 'x'.repeat(33) }),
       j({ t: 'hello', v: '1', clientId: 'c', name: 'Sam' }),
       j({ t: 'hello', v: 1, clientId: 'c'.repeat(65), name: 'Sam' }),
+      j({ t: 'hello', v: 1, clientId: 'c', name: 'Sam', key: 'bad key!' }),
+      j({ t: 'hello', v: 1, clientId: 'c', name: 'Sam', key: 7 }),
       j({ t: 'add', item: { ...item, videoId: 'short' } }),
       j({ t: 'add', item: { ...item, videoId: '<script>abc' } }),
       j({ t: 'add', item: { ...item, title: 'x'.repeat(201) } }),
@@ -82,5 +85,22 @@ describe('serverMessage', () => {
   it('is JSON the app can read back', () => {
     expect(JSON.parse(serverMessage({ t: 'pong', serverNow: 5 }))).toEqual({ t: 'pong', serverNow: 5 })
     expect(PROTOCOL_VERSION).toBe(1)
+  })
+})
+
+describe('isFinalRefusal', () => {
+  it('ends the attempt when the hello on this connection is refused, even after an earlier welcome', () => {
+    // A reconnect (new connection, no welcome on it yet) told the room has ended, or that they were removed.
+    for (const e of ['room-not-found', 'banned', 'full', 'version', 'not-allowed']) expect(isFinalRefusal(e, false)).toBe(true)
+  })
+
+  it('treats a refused command on a welcomed connection as just that', () => {
+    expect(isFinalRefusal('not-allowed', true)).toBe(false)
+    expect(isFinalRefusal('stale', true)).toBe(false)
+  })
+
+  it('keeps trying through errors that are not refusals', () => {
+    expect(isFinalRefusal('bad-input', false)).toBe(false)
+    expect(isFinalRefusal('stale', false)).toBe(false)
   })
 })

@@ -36,15 +36,16 @@
 
   <script>
     (function () {
-      // The room ID rides after #, so it never reaches the web server. Same shape the app accepts.
-      var id = location.hash.slice(1);
-      if (!/^[A-Za-z0-9_-]{22}$/.test(id)) {
+      // The room ID (and, on links shared by hand, the invite key) ride after #, so they never reach the web server.
+      // Same shapes the app accepts.
+      var m = /^([A-Za-z0-9_-]{22})(?:\.([A-Za-z0-9_-]{16,64}))?$/.exec(location.hash.slice(1));
+      if (!m) {
         document.getElementById('title').textContent = 'This invite link is incomplete.';
         document.getElementById('text').textContent = 'Ask whoever sent it to copy the invite link again from the Room tab in YouputDesk.';
         document.getElementById('open').hidden = true;
         return;
       }
-      var link = 'youputdesk://join/' + id;
+      var link = 'youputdesk://join/' + m[1] + (m[2] ? '/' + m[2] : '');
       document.getElementById('open').href = link;
       location.href = link;
       setTimeout(function () { document.getElementById('later').hidden = false; }, 2000);

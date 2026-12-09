@@ -23,10 +23,11 @@ const member = (who: Who, role: Member['role'], now: number): Member => ({
 
 export const findMember = (room: Pick<Room, 'members'>, id: string): Member | undefined => room.members.find((m) => m.id === id)
 
-export function newRoom(id: string, host: Who, now: number): Room {
+export function newRoom(id: string, host: Who, now: number, inviteKey = ''): Room {
   return {
     id,
     mode: 'accepted',
+    inviteKey,
     everyoneControls: false,
     members: [member(host, 'host', now)],
     requests: [],
@@ -60,12 +61,16 @@ const patch = (room: Room, id: string, change: Partial<Member>): Room => ({
   members: room.members.map((m) => (m.id === id ? { ...m, ...change } : m)),
 })
 
-/** Comes in, or comes back. A returning member keeps their place and role. */
-export function join(room: Room, who: Who, now: number): Result {
+/**
+ * Comes in, or comes back. A returning member keeps their place and role. In an invite-only room only a link with the
+ * invite key gets straight in: an old Discord status link (made before the switch) asks instead.
+ */
+export function join(room: Room, who: Who, now: number, key?: string): Result {
   if (room.banned.includes(who.id)) return fail('banned')
   if (findMember(room, who.id)) return okResult(patch(room, who.id, { name: who.name, connected: true, disconnectedAt: null }))
   if (room.members.length >= MAX_MEMBERS) return fail('full')
   if (room.mode === 'accepted') return fail('needs-approval')
+  if (room.mode === 'invite' && !(key && key === room.inviteKey)) return fail('needs-approval')
   return okResult({ ...room, members: [...room.members, member(who, 'member', now)] })
 }
 

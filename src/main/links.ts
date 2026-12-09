@@ -8,16 +8,16 @@ import { showMainWindow } from './context'
 import { openInvite } from './room'
 import { isSplashOpen } from './splash'
 
-function linkedRoom(argv: string[]): string | null {
+function linkedRoom(argv: string[]): { roomId: string; key?: string } | null {
   const link = findLinkInArgv(argv)
-  return link ? (parseAppLink(link)?.roomId ?? null) : null
+  return link ? parseAppLink(link) : null
 }
 
 /** A link opened while the app was already running. True when the arguments carried one. */
 export function handleSecondInstance(argv: string[]): boolean {
-  const roomId = linkedRoom(argv)
-  if (!roomId) return false
-  openInvite(roomId)
+  const linked = linkedRoom(argv)
+  if (!linked) return false
+  openInvite(linked.roomId, linked.key)
   // While the updater window is up, the invite waits for the page; the window shows when the update check is done.
   if (!isSplashOpen()) showMainWindow()
   return true
@@ -28,6 +28,6 @@ export function setupLinks(): void {
   // Development runs are electron.exe plus a path; registering that would point the OS at a dev build.
   if (app.isPackaged) app.setAsDefaultProtocolClient(APP_SCHEME)
   // The window shows itself as this launch finishes loading; the page picks the invite up then.
-  const roomId = linkedRoom(process.argv)
-  if (roomId) openInvite(roomId)
+  const linked = linkedRoom(process.argv)
+  if (linked) openInvite(linked.roomId, linked.key)
 }

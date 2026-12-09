@@ -42,6 +42,7 @@ const LEFT: Record<Extract<RoomEvent, { t: 'left' }>['reason'], string | null> =
   ended: 'This room has ended.',
   refused: null,
   'signed-out': 'You signed out of YouTube Music, so you left the room.',
+  unavailable: "Listening rooms aren't available in this build yet.",
 }
 
 const room = (): RoomUi => getState().room

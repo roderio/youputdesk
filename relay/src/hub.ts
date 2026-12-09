@@ -17,13 +17,29 @@ export interface HubIO {
   now(): number
   /** A fresh ID for a queued song. */
   uid(): string
+  /** A new room's invite key: unguessable. */
+  newKey(): string
+  /**
+   * The member ID others see, made one-way from the app's secret and the room, so knowing someone's member ID never
+   * lets you speak as them, and the same app has unrelated IDs in different rooms.
+   */
+  memberId(secret: string, roomId: string): string
+  /** A connection's info changed: store it with the connection, so it survives hibernation. */
+  remember(connId: string, conn: Conn): void
 }
 
+/** Connections that haven't said hello or are waiting to be let in, per room: enough for friends, not for a flood. */
+export const MAX_WAITING = 20
+/** A connection must say hello this soon, ms. */
+export const HELLO_MS = 10_000
+
 export interface Conn {
-  /** Set once the hello is accepted. */
-  clientId: string | null
+  /** The member ID (never the app's secret), set once the hello is accepted. */
+  memberId: string | null
   /** Waiting for the host to let them in. */
   pending: boolean
+  /** When it connected (relay time), for the hello deadline. */
+  openedAt: number
 }
 
 export class Hub {
@@ -49,16 +65,17 @@ export class Hub {
 
   /** After the Durable Object wakes from hibernation: connections that are still open. */
   reattach(connId: string, conn: Conn): void {
-    this.conns.set(connId, conn)
-  }
-
-  connInfo(connId: string): Conn | undefined {
-    return this.conns.get(connId)
+    this.conns.set(connId, { ...conn, openedAt: conn.openedAt ?? this.io.now() })
   }
 
   open(roomId: string, connId: string): void {
     this.roomId ||= roomId
-    this.conns.set(connId, { clientId: null, pending: false })
+    const waiting = [...this.conns.values()].filter((c) => c.memberId === null || c.pending).length
+    if (waiting >= MAX_WAITING) return this.io.close(connId)
+    const conn = { memberId: null, pending: false, openedAt: this.io.now() }
+    this.conns.set(connId, conn)
+    this.io.remember(connId, conn)
+    this.io.setAlarm(this.nextAlarm())
   }
 
   message(connId: string, raw: string): void {
@@ -67,46 +84,55 @@ export class Hub {
     const m = parseClientMessage(raw)
     if (!m) return this.error(connId, 'bad-input')
     if (m.t === 'ping') return this.send(connId, { t: 'pong', serverNow: this.io.now() })
-    if (conn.clientId === null) return m.t === 'hello' ? this.hello(connId, conn, m) : this.error(connId, 'bad-input')
+    if (conn.memberId === null) return m.t === 'hello' ? this.hello(connId, conn, m) : this.error(connId, 'bad-input')
     if (conn.pending) {
-      if (m.t === 'leave') this.dropRequest(connId, conn.clientId)
+      if (m.t === 'leave') this.dropRequest(connId, conn.memberId)
       else this.error(connId, 'not-allowed')
       return
     }
-    this.command(connId, conn.clientId, m)
+    this.command(connId, conn.memberId, m)
   }
 
   closed(connId: string): void {
     const conn = this.conns.get(connId)
     this.conns.delete(connId)
-    if (!conn?.clientId || !this.room) return
-    if (conn.pending) return this.dropRequest(null, conn.clientId)
+    if (!conn?.memberId || !this.room) return
+    if (conn.pending) return this.dropRequest(null, conn.memberId)
     // Another connection of theirs is still open (they reconnected before this one noticed).
-    if (this.connsOf(conn.clientId).length > 0) return
-    if (findMember(this.room, conn.clientId)) this.commit(disconnect(this.room, conn.clientId, this.io.now()))
+    if (this.connsOf(conn.memberId).length > 0) return
+    if (findMember(this.room, conn.memberId)) this.commit(disconnect(this.room, conn.memberId, this.io.now()))
   }
 
   alarm(): number | null {
-    if (this.room) this.commit(tick(expire(this.room, this.io.now()), this.io.now()))
+    const now = this.io.now()
+    for (const [c, conn] of [...this.conns]) {
+      if (conn.memberId === null && now >= conn.openedAt + HELLO_MS) {
+        this.conns.delete(c)
+        this.io.close(c)
+      }
+    }
+    if (this.room) this.commit(tick(expire(this.room, now), now))
+    else this.io.setAlarm(this.nextAlarm())
     return this.nextAlarm()
   }
 
   private hello(connId: string, conn: Conn, m: Extract<ClientMessage, { t: 'hello' }>): void {
     if (m.v !== PROTOCOL_VERSION) return this.refuse(connId, 'version')
     const now = this.io.now()
-    const who = { id: m.clientId, name: m.name }
+    const id = this.io.memberId(m.clientId, this.roomId)
+    const who = { id, name: m.name }
     if (!this.room) {
       if (!m.create) return this.refuse(connId, 'room-not-found')
-      this.bind(connId, conn, m.clientId, false)
-      return this.commit(newRoom(this.roomId, who, now), connId)
+      this.bind(connId, conn, id, false)
+      return this.commit(newRoom(this.roomId, who, now, this.io.newKey()), connId)
     }
-    const r = join(this.room, who, now)
+    const r = join(this.room, who, now, m.key)
     if (r.ok) {
-      this.bind(connId, conn, m.clientId, false)
+      this.bind(connId, conn, id, false)
       return this.commit(r.room, connId)
     }
     if (r.error === 'needs-approval') {
-      this.bind(connId, conn, m.clientId, true)
+      this.bind(connId, conn, id, true)
       this.send(connId, { t: 'pending', serverNow: now })
       return this.commit(requestJoin(this.room, who, now))
     }
@@ -125,7 +151,13 @@ export class Hub {
         return this.commit(leave(room, by, now))
       case 'accept':
         r = accept(room, by, m.id, now)
-        if (r.ok) for (const c of this.connsOf(m.id)) this.conns.get(c)!.pending = false
+        if (r.ok) {
+          for (const c of this.connsOf(m.id)) {
+            const conn = this.conns.get(c)!
+            conn.pending = false
+            this.io.remember(c, conn)
+          }
+        }
         return this.apply(connId, r, this.connsOf(m.id))
       case 'deny':
         r = deny(room, by, m.id)
@@ -200,40 +232,43 @@ export class Hub {
     this.io.save(room)
     this.io.setAlarm(this.nextAlarm())
     for (const [c, conn] of this.conns) {
-      if (!conn.clientId || conn.pending || !findMember(room, conn.clientId)) continue
-      const view = viewFor(room, conn.clientId)
-      this.send(c, welcomed.includes(c) ? { t: 'welcome', you: conn.clientId, view, serverNow: now } : { t: 'view', view, serverNow: now })
+      if (!conn.memberId || conn.pending || !findMember(room, conn.memberId)) continue
+      const view = viewFor(room, conn.memberId)
+      this.send(c, welcomed.includes(c) ? { t: 'welcome', you: conn.memberId, view, serverNow: now } : { t: 'view', view, serverNow: now })
     }
   }
 
   private nextAlarm(): number | null {
-    if (!this.room) return null
-    const times = this.room.members.filter((m) => m.disconnectedAt !== null).map((m) => m.disconnectedAt! + GRACE_MS)
-    if (this.room.playback.loadHoldUntil !== null) times.push(this.room.playback.loadHoldUntil)
+    const times = [...this.conns.values()].filter((c) => c.memberId === null).map((c) => c.openedAt + HELLO_MS)
+    if (this.room) {
+      for (const m of this.room.members) if (m.disconnectedAt !== null) times.push(m.disconnectedAt + GRACE_MS)
+      if (this.room.playback.loadHoldUntil !== null) times.push(this.room.playback.loadHoldUntil)
+    }
     return times.length ? Math.min(...times) : null
   }
 
-  private bind(connId: string, conn: Conn, clientId: string, pending: boolean): void {
+  private bind(connId: string, conn: Conn, memberId: string, pending: boolean): void {
     // The same person on an older connection: that one is replaced.
-    for (const c of this.connsOf(clientId)) {
+    for (const c of this.connsOf(memberId)) {
       if (c === connId) continue
       this.conns.delete(c)
       this.io.close(c)
     }
-    conn.clientId = clientId
+    conn.memberId = memberId
     conn.pending = pending
+    this.io.remember(connId, conn)
   }
 
-  private dropRequest(connId: string | null, clientId: string): void {
+  private dropRequest(connId: string | null, memberId: string): void {
     if (connId) {
       this.conns.delete(connId)
       this.io.close(connId)
     }
-    if (this.room) this.commit({ ...this.room, requests: this.room.requests.filter((r) => r.id !== clientId) })
+    if (this.room) this.commit({ ...this.room, requests: this.room.requests.filter((r) => r.id !== memberId) })
   }
 
-  private connsOf(clientId: string): string[] {
-    return [...this.conns].filter(([, c]) => c.clientId === clientId).map(([id]) => id)
+  private connsOf(memberId: string): string[] {
+    return [...this.conns].filter(([, c]) => c.memberId === memberId).map(([id]) => id)
   }
 
   private send(connId: string, m: ServerMessage): void {

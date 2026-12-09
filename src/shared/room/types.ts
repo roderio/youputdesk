@@ -70,6 +70,11 @@ export interface Playback {
 export interface Room {
   id: string
   mode: JoinMode
+  /**
+   * Rides on links shared with the Invite button, never on the Discord status. In an invite-only room it lets people
+   * straight in; without it they ask. Members see it so they can share links too.
+   */
+  inviteKey: string
   everyoneControls: boolean
   /** In the order they joined. */
   members: Member[]

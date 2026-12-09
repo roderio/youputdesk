@@ -12,7 +12,7 @@ export const MAX_MESSAGE_BYTES = 8 * 1024
 export type NewItem = Omit<QueueItem, 'uid' | 'addedBy'>
 
 export type ClientMessage =
-  | { t: 'hello'; v: number; clientId: string; name: string; create?: boolean }
+  | { t: 'hello'; v: number; clientId: string; name: string; create?: boolean; key?: string }
   | { t: 'leave' | 'adEnd' | 'ping' }
   | { t: 'accept' | 'deny' | 'kick' | 'continueWithout'; id: string }
   | { t: 'setRole'; id: string; role: 'officer' | 'member' }
@@ -35,6 +35,18 @@ export type ServerMessage =
   | { t: 'error'; error: RoomError | 'version' | 'room-not-found'; serverNow: number }
   | { t: 'kicked' }
   | { t: 'pong'; serverNow: number }
+
+/** Refusals of a hello: the relay hangs up, and trying again won't help. */
+const FINAL_REFUSALS = new Set(['version', 'room-not-found', 'banned', 'full', 'not-allowed'])
+
+/**
+ * Whether an error ends the attempt to be in the room. Only an answer to this connection's hello is final: before its
+ * welcome (waiting to be let in counts as before), whatever happened on earlier connections. After it, the same errors
+ * are just refused commands.
+ */
+export function isFinalRefusal(error: string, welcomedOnThisConnection: boolean): boolean {
+  return !welcomedOnThisConnection && FINAL_REFUSALS.has(error)
+}
 
 const MAX_SECONDS = 43_200
 const ID = /^[\w-]{1,64}$/
@@ -77,7 +89,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const name = text(m.name, 1, 32)
       if (v === null || clientId === null || name === null) return null
       if (m.create !== undefined && typeof m.create !== 'boolean') return null
-      return m.create === undefined ? { t, v, clientId, name } : { t, v, clientId, name, create: m.create }
+      const key = m.key === undefined ? undefined : id(m.key)
+      if (key === null) return null
+      return { t, v, clientId, name, ...(m.create === undefined ? {} : { create: m.create }), ...(key === undefined ? {} : { key }) }
     }
     case 'leave':
     case 'adEnd':

@@ -7,11 +7,22 @@ describe('inviteUrl', () => {
   it('points at the join page with the room after #, so it never reaches the web server', () => {
     expect(inviteUrl('AbCdEfGhIjKlMnOpQrStUv')).toBe('https://roderio.github.io/youputdesk/join#AbCdEfGhIjKlMnOpQrStUv')
   })
+
+  it('carries the invite key after the room when there is one', () => {
+    expect(inviteUrl(ID, 'k3y-0123456789abcdef')).toBe(`https://roderio.github.io/youputdesk/join#${ID}.k3y-0123456789abcdef`)
+  })
 })
 
 describe('parseAppLink', () => {
   it('reads the room from a join link', () => {
     expect(parseAppLink(`youputdesk://join/${ID}`)).toEqual({ roomId: ID })
+  })
+
+  it('reads the invite key when the link has one', () => {
+    expect(parseAppLink(`youputdesk://join/${ID}/k3y-0123456789abcdef`)).toEqual({ roomId: ID, key: 'k3y-0123456789abcdef' })
+    expect(parseAppLink(`youputdesk://join/${ID}/k3y-0123456789abcdef/`)).toEqual({ roomId: ID, key: 'k3y-0123456789abcdef' })
+    expect(parseAppLink(`youputdesk://join/${ID}/short`)).toBeNull()
+    expect(parseAppLink(`youputdesk://join/${ID}/${'k'.repeat(65)}`)).toBeNull()
   })
 
   it('accepts the trailing slash browsers add', () => {

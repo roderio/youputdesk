@@ -47,11 +47,22 @@ describe('joining', () => {
     expect(ok(deny(r, 'h', 's')).requests).toEqual([])
   })
 
-  it('lets anyone straight in when the room is public or invite-only', () => {
-    for (const mode of ['public', 'invite'] as const) {
-      const r = ok(setMode(newRoom('r1', host, T), 'h', mode))
-      expect(ok(join(r, { id: 's', name: 'Sam' }, T)).members.map((m) => m.id)).toEqual(['h', 's'])
-    }
+  it('lets anyone straight in when the room is public', () => {
+    const r = ok(setMode(newRoom('r1', host, T, 'key-1234567890abcdef'), 'h', 'public'))
+    expect(ok(join(r, { id: 's', name: 'Sam' }, T)).members.map((m) => m.id)).toEqual(['h', 's'])
+  })
+
+  it('lets people with the invite key straight into an invite-only room, and makes the rest ask', () => {
+    const r = ok(setMode(newRoom('r1', host, T, 'key-1234567890abcdef'), 'h', 'invite'))
+    expect(ok(join(r, { id: 's', name: 'Sam' }, T, 'key-1234567890abcdef')).members.map((m) => m.id)).toEqual(['h', 's'])
+    // An old Discord status link carries no key.
+    expect(join(r, { id: 'x', name: 'Stranger' }, T)).toEqual({ ok: false, error: 'needs-approval' })
+    expect(join(r, { id: 'x', name: 'Stranger' }, T, 'wrong-key-000000000')).toEqual({ ok: false, error: 'needs-approval' })
+  })
+
+  it('never treats an empty key as the invite key', () => {
+    const r = ok(setMode(newRoom('r1', host, T, ''), 'h', 'invite'))
+    expect(join(r, { id: 'x', name: 'Stranger' }, T, '')).toEqual({ ok: false, error: 'needs-approval' })
   })
 
   it(`refuses the member after the ${MAX_MEMBERS}th`, () => {

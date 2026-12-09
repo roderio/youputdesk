@@ -85,7 +85,7 @@ export interface UpdateStatus {
 export type RoomEvent =
   | (ServerMessage & { serverOffset?: number })
   | { t: 'connection'; state: 'connecting' | 'open' | 'reconnecting' | 'closed' }
-  | { t: 'left'; reason: 'you' | 'kicked' | 'ended' | 'refused' | 'signed-out' }
+  | { t: 'left'; reason: 'you' | 'kicked' | 'ended' | 'refused' | 'signed-out' | 'unavailable' }
 
 export const IPC = {
   settingsGet: 'settings:get',

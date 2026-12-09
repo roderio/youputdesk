@@ -9,7 +9,7 @@ export interface PresenceButton {
 
 /**
  * Invite-only rooms keep the usual single button: anyone who can see the profile would get the link. Accepted and public
- * rooms lead with Join room.
+ * rooms lead with Join room. The status link never carries the invite key.
  */
 export function presenceButtons(room: { roomId: string; mode: JoinMode } | null, videoId: string): PresenceButton[] {
   const listen = { label: 'Listen on YouTube Music', url: `https://music.youtube.com/watch?v=${videoId}` }

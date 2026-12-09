@@ -2,6 +2,8 @@
 name = "youputdesk-rooms"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
+# node:crypto, for the one-way member IDs.
+compatibility_flags = ["nodejs_compat"]
 
 [[durable_objects.bindings]]
 name = "ROOM"

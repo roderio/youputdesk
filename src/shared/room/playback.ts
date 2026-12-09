@@ -126,7 +126,15 @@ export function playNow(room: Room, by: string, item: NewItem, uid: string, now:
 }
 
 /** The song finished for someone. The first report moves the room on; later ones carry an old seq and are stale. */
-export const ended = (room: Room, by: string, seq: number, now: number): Result => reported(room, by, seq, () => nextSong(room, now))
+/** An end report counts this close to the room's own end of the song, s: clocks and loading differ a little. */
+export const ENDED_SLACK_S = 5
+
+/** Any member may report the end, but only near where the room says the song ends, so it can't stand in for Skip. */
+export function ended(room: Room, by: string, seq: number, now: number): Result {
+  const item = room.playback.item
+  if (item && positionAt(room.playback, now) < item.duration - ENDED_SLACK_S) return fail('stale')
+  return reported(room, by, seq, () => nextSong(room, now))
+}
 
 export const loaded = (room: Room, by: string, seq: number, now: number): Result =>
   reported(room, by, seq, () => settle(patchMember(room, by, { loaded: true }), now))

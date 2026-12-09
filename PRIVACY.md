@@ -25,7 +25,7 @@ instead.
 | **lrclib.net** | Only if **Online lyrics** is on, when you view lyrics for a song that isn't cached | The song title, artist, album and length. Nothing about you |
 | **unison.betterlyrics.org** | Only if **Online lyrics** and **Word-by-word lyrics** are on: when you view lyrics for a song Unison hasn't been asked about yet, when you press **Try again**, and about once a week for songs you view again, to check their saved lyrics | The song's YouTube video ID. Nothing about you |
 | **Discord** | Only if **Show what I'm listening to on Discord** is on (off by default) | The current song, artist and cover, sent to the Discord app on your PC, which shows it on your profile |
-| **YouputDesk rooms relay** (Cloudflare Workers) | Only if **Listening rooms** is on, while you're in a room | A random ID for this app, the name you choose, and the room's songs (YouTube video ID, title, artist, length), queue and playback (play, pause, position, ads). Kept only while the room exists; nothing is logged |
+| **YouputDesk rooms relay** (Cloudflare Workers) | Only if **Listening rooms** is on, while you're in a room | A random ID for this app (others in the room see only an ID made from it for that room, which can't be turned back into it), the name you choose, and the room's songs (YouTube video ID, title, artist, length), queue and playback (play, pause, position, ads). Kept only while the room exists; nothing is logged |
 | **GitHub** | Only if **Automatic updates** is on (installed version only) | A request for the latest version number, then the update download |
 
 None of the optional features run until you've made your choice on the privacy screen shown the first time

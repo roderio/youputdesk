@@ -14,7 +14,7 @@ import { Button, IconButton, Row, Section, Switch } from './ui'
 const MODES: { id: JoinMode; label: string; hint: string }[] = [
   { id: 'accepted', label: 'Accepted users only', hint: 'Your Discord status shows a Join button; you or an officer let each person in' },
   { id: 'public', label: 'Public', hint: 'Your Discord status shows a Join button; anyone who clicks it gets straight in' },
-  { id: 'invite', label: 'Invite-only', hint: 'No Join button on Discord; share the invite link yourself' },
+  { id: 'invite', label: 'Invite-only', hint: 'No Join button on Discord. People with your invite link get straight in; anyone else asks' },
 ]
 
 const ROLE_LABEL: Record<Member['role'], string> = { host: 'host', officer: 'officer', member: '' }
@@ -126,7 +126,7 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
   const addable = canAddCurrent(player)
   const now = view.playback.item
   const invite = () => {
-    navigator.clipboard.writeText(inviteUrl(view.id)).then(
+    navigator.clipboard.writeText(inviteUrl(view.id, view.inviteKey)).then(
       () => toast('Invite link copied', 'link'),
       () => toast("Couldn't copy the link", 'warning'),
     )

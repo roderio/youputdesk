@@ -118,6 +118,13 @@ describe('playback control', () => {
     expect(ended(next, 'a', seq, T + 50)).toEqual({ ok: false, error: 'stale' })
   })
 
+  it("ignores an end report while the room's song still has a way to go", () => {
+    const r = playingAt(10)
+    expect(ended(r, 's', r.playback.seq, T)).toEqual({ ok: false, error: 'stale' })
+    // A few seconds early is just clocks and loading.
+    expect(ok(ended(playingAt(196), 's', r.playback.seq, T)).playback.item?.uid).toBe('u2')
+  })
+
   it('goes quiet when the queue runs out', () => {
     let r = playingAt(199)
     r = ok(remove(ok(remove(r, 'h', 'u2')), 'h', 'u3'))

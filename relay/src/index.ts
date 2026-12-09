@@ -3,6 +3,7 @@
  * storage and uses hibernatable WebSockets, so a quiet room costs nothing while everyone is just listening.
  */
 import { DurableObject } from 'cloudflare:workers'
+import { createHmac } from 'node:crypto'
 import type { Room } from '../../src/shared/room/types'
 import { Hub, type Conn } from './hub'
 
@@ -58,6 +59,10 @@ export class RoomObject extends DurableObject<Env> {
       setAlarm: (at) => void (at === null ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(at)),
       now: () => Date.now(),
       uid: () => crypto.randomUUID(),
+      newKey: () => crypto.randomUUID(),
+      // Keyed by the room: one app gets unrelated IDs in different rooms, and the ID can't be turned back into the secret.
+      remember: (connId, conn) => this.sockets.get(connId)?.serializeAttachment({ connId, ...conn } satisfies Attachment),
+      memberId: (secret, roomId) => createHmac('sha256', roomId).update(secret).digest('base64url').slice(0, 22),
     })
     // Waking from hibernation: sockets that stayed open come back with what we attached to them.
     ctx.blockConcurrencyWhile(async () => {
@@ -66,8 +71,8 @@ export class RoomObject extends DurableObject<Env> {
         const a = ws.deserializeAttachment() as Attachment | null
         if (!a) continue
         this.sockets.set(a.connId, ws)
-        this.hub.reattach(a.connId, { clientId: a.clientId, pending: a.pending })
-        if (a.clientId && !a.pending) live.push(a.clientId)
+        this.hub.reattach(a.connId, { memberId: a.memberId, pending: a.pending, openedAt: a.openedAt })
+        if (a.memberId && !a.pending) live.push(a.memberId)
       }
       this.hub.restore((await this.ctx.storage.get<Room>('room')) ?? null, live)
     })
@@ -80,7 +85,6 @@ export class RoomObject extends DurableObject<Env> {
     const connId = crypto.randomUUID()
     this.sockets.set(connId, server)
     this.hub.open(roomId, connId)
-    this.remember(connId, server)
     return new Response(null, { status: 101, webSocket: client })
   }
 
@@ -94,7 +98,6 @@ export class RoomObject extends DurableObject<Env> {
       return
     }
     this.hub.message(connId, message)
-    if (this.sockets.has(connId)) this.remember(connId, ws)
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -115,12 +118,6 @@ export class RoomObject extends DurableObject<Env> {
     this.sockets.delete(connId)
     this.rate.delete(connId)
     this.hub.closed(connId)
-  }
-
-  /** Store the hub's view of this connection on the socket, so it survives hibernation. */
-  private remember(connId: string, ws: WebSocket): void {
-    const info = this.hub.connInfo(connId)
-    if (info) ws.serializeAttachment({ connId, ...info } satisfies Attachment)
   }
 
   private connOf(ws: WebSocket): string | null {
