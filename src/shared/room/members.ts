@@ -148,6 +148,12 @@ export function setEveryoneControls(room: Room, by: string, on: boolean): Result
   return okResult({ ...room, everyoneControls: on })
 }
 
+/** Let members vote to skip or to go on without someone. Turning it off drops the votes already cast. */
+export function setVoting(room: Room, by: string, on: boolean): Result {
+  if (!can(room, by, 'settings')) return fail('not-allowed')
+  return okResult({ ...room, voting: on, votes: on ? room.votes : { skip: [], continue: {} } })
+}
+
 /** Without a host, the longest-present connected officer takes over, otherwise the longest-present connected member. */
 function ensureHost(room: Room): Room {
   if (room.members.length === 0 || room.members.some((m) => m.role === 'host')) return room

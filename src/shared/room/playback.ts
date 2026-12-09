@@ -8,6 +8,7 @@ import {
   type AddResult, type AdInfo, type Member, type NewItem, type Playback, type QueueItem, type Result, type Room,
 } from './types'
 import type { Permission } from './members'
+import { recount } from './votes'
 
 /** Where the song is at relay time `now`, in seconds. Stands still while paused or held. */
 export function positionAt(pb: Playback, now: number): number {
@@ -16,8 +17,8 @@ export function positionAt(pb: Playback, now: number): number {
   return pb.item ? Math.min(pos, pb.item.duration) : pos
 }
 
-/** Members who count right now: connected, and not let go for this song. */
-const counted = (m: Member) => m.connected && !m.continuedWithout
+/** Members who count right now: connected, not let go for this song, and following the room rather than on their own. */
+export const counted = (m: Member) => m.connected && !m.continuedWithout && !m.solo
 
 /** Members the room is waiting on because of an ad. */
 export const waitingOn = (room: Room, _now: number): Member[] => room.members.filter((m) => counted(m) && m.ad !== null)
@@ -52,14 +53,16 @@ function newSong(room: Room, item: QueueItem | null, now: number): Room {
     held: item !== null,
   }
   const members = room.members.map((m) => ({ ...m, loaded: false, cantPlay: false, continuedWithout: false }))
-  return settle({ ...room, members, playback }, now)
+  // Skip votes were about the song that just ended; votes to go on without someone last as long as their ad.
+  const votes = room.votes.skip.length ? { ...room.votes, skip: [] } : room.votes
+  return settle({ ...room, members, playback, votes }, now)
 }
 
 /**
  * Moves on to the next song. The one that just played goes onto `played` (oldest dropped past MAX_PLAYED). With Repeat
  * queue and nothing left waiting, `played` becomes the queue again; its uids are free to reuse as nothing queued has them.
  */
-const nextSong = (room: Room, now: number): Room => {
+export const nextSong = (room: Room, now: number): Room => {
   let { queue, played } = room
   const done = room.playback.item
   if (done) {
@@ -230,8 +233,12 @@ export function adEnd(room: Room, by: string, now: number): Result {
 export function continueWithout(room: Room, by: string, target: string, now: number): Result {
   if (!findMember(room, by) || !findMember(room, target)) return fail('unknown-member')
   if (!mayContinueWithout(room, by, target)) return fail('not-allowed')
-  return okResult(settle(patchMember(room, target, { continuedWithout: true }), now))
+  return okResult(letGo(room, target, now))
 }
+
+/** What Continue without does, shared with the vote that does the same. */
+export const letGo = (room: Room, target: string, now: number): Room =>
+  settle(patchMember(room, target, { continuedWithout: true }), now)
 
 /** The rule behind continueWithout, for showing the button only to those it will work for. */
 export function mayContinueWithout(room: Pick<Room, 'members' | 'everyoneControls'>, by: string, target: string): boolean {
@@ -241,5 +248,17 @@ export function mayContinueWithout(room: Pick<Room, 'members' | 'everyoneControl
   return can(room, by, 'continueWithout') || t.role === 'host' || !someoneInCharge
 }
 
-/** Timers: ends the load hold when it runs out, and catches holds that ended because someone dropped. */
-export const tick = (room: Room, now: number): Room => settle(room, now)
+/**
+ * Listening on your own: the room stops waiting for your ads and loading, and you stop counting in votes. Anyone may,
+ * for themselves only.
+ */
+export function setSolo(room: Room, by: string, on: boolean, now: number): Result {
+  if (!findMember(room, by)) return fail('unknown-member')
+  return okResult(settle(patchMember(room, by, { solo: on }), now))
+}
+
+/**
+ * Timers: ends the load hold when it runs out, and catches holds that ended because someone dropped. Also acts on votes
+ * that now pass because voters left, dropped or went on their own.
+ */
+export const tick = (room: Room, now: number): Room => settle(recount(room, now), now)
