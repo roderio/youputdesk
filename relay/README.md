@@ -28,3 +28,9 @@ npm run smoke           # two fake apps: create, ask to join, accept, add, skip
 Run the app against it with `YOUPUTDESK_ROOM_RELAY=ws://127.0.0.1:8787` (development builds only).
 
 The room logic lives in `../src/shared/room` and is tested with the app's tests (`npx vitest run` at the root).
+
+## Discord's own Join button
+
+Rooms put a "Join room" link button on the Discord status, which opens the invite page. Discord's built-in Join
+(a `party` plus `secrets.join` on the activity, answered through the `ACTIVITY_JOIN` RPC event) hasn't been tried:
+it needs two Discord accounts to test. Not wired up; the link button doesn't depend on it.
