@@ -235,6 +235,9 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .room-song .song-text { flex: 1; min-width: 0; }
 .room-song .song-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .room-song.now { background: color-mix(in srgb, var(--accent) 14%, var(--raise)); }
+.room-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.room-controls .btn:disabled { opacity: 0.5; cursor: default; }
+.btn[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 30%, var(--raise-2)); outline: 1px solid var(--accent); }
 .room-add { margin-top: 8px; }
 .room-add > .hint { display: block; margin-top: 8px; }
 /* Opens in place under the button, so it's never cut off at the bottom of the panel. */

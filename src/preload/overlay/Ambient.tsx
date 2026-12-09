@@ -76,6 +76,12 @@ export function RoomWaitBanner() {
                 Skip <Icon name="next" size={16} />
               </button>
             )}
+            {l.vote && (
+              <button type="button" class="btn" aria-pressed={l.vote.voted}
+                onClick={() => sendRoom({ t: 'voteContinue', id: l.id, on: !l.vote!.voted })}>
+                Vote to go on ({l.vote.count} of {l.vote.needed})
+              </button>
+            )}
             {l.canContinue && (
               <button type="button" class="btn" onClick={() => sendRoom({ t: 'continueWithout', id: l.id })}>
                 Continue without {name(l.id)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { join, newRoom, setMode, setRole } from '../src/shared/room/members'
-import { adStart, loaded, playNow } from '../src/shared/room/playback'
+import { join, newRoom, setMode, setRole, setVoting } from '../src/shared/room/members'
+import { adStart, loaded, playNow, setSolo } from '../src/shared/room/playback'
 import { viewFor } from '../src/shared/room/protocol'
 import type { AdInfo, Result, Room } from '../src/shared/room/types'
 import { adReport, skipCountdown, waitLines } from '../src/shared/room/wait'
@@ -29,6 +29,23 @@ const ad = (r: Room, id: string, info: Partial<Omit<AdInfo, 'reportedAt'>> = {})
   ok(adStart(r, id, { timeLeft: 15, skippable: false, skippableIn: 5, ...info }, T))
 
 describe('waitLines', () => {
+  it("offers a vote to members who can't continue", () => {
+    let r = ad(room(), 's')
+    r = ok(join(r, { id: 'b', name: 'Bo' }, T))
+    r = ok(loaded(r, 'b', r.playback.seq, T))
+    // Alex and Bo may vote. Oli is an officer, so he continues directly.
+    expect(waitLines(viewFor(r, 'a'), 'a', T)[0].vote).toEqual({ count: 0, needed: 2, voted: false })
+    const voted = { ...r, votes: { ...r.votes, continue: { s: ['a'] } } }
+    expect(waitLines(viewFor(voted, 'a'), 'a', T)[0].vote).toEqual({ count: 1, needed: 2, voted: true })
+    expect(waitLines(viewFor(voted, 'o'), 'o', T)[0].vote).toBeNull()
+    expect(waitLines(viewFor(ok(setVoting(r, 'h', false)), 'a'), 'a', T)[0].vote).toBeNull()
+  })
+
+  it('skips members listening on their own', () => {
+    const r = ok(setSolo(ad(room(), 's'), 's', true, T))
+    expect(waitLines(viewFor(r, 'a'), 'a', T)).toEqual([])
+  })
+
   it('counts the ad down from when it was reported', () => {
     const r = ad(room(), 's')
     expect(waitLines(viewFor(r, 'a'), 'a', T + 2_000).map((l) => l.text)).toEqual(["Waiting for Sam's ad · 0:13 · skippable in 3s"])
@@ -61,7 +78,7 @@ describe('waitLines', () => {
 
   it("tells you when it's your ad, without a button", () => {
     const r = ad(room(), 's')
-    expect(waitLines(viewFor(r, 's'), 's', T)).toEqual([{ id: 's', text: "Everyone's waiting for your ad", canContinue: false }])
+    expect(waitLines(viewFor(r, 's'), 's', T)).toEqual([{ id: 's', text: "Everyone's waiting for your ad", canContinue: false, vote: null }])
   })
 
   it('lets the host and officers continue without someone', () => {
