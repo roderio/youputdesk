@@ -6,6 +6,7 @@ import { isLinux, windowIconName } from '../shared/platform'
 import { asset, ctx, isOnScreen } from './context'
 import { openExternal } from './external'
 import { isGoogleSignIn, isMainAllowed } from './navigation'
+import { setupOfflineScreen } from './offline'
 import { store } from './store'
 import { setupTaskbar } from './taskbar'
 import { showTrayHint } from './tray'
@@ -119,6 +120,8 @@ export function createMainWindow(opts: { deferShow?: boolean } = {}): BrowserWin
     return { action: 'deny' }
   })
 
-  win.loadURL(YTM_URL)
+  // Without a connection, a local page says so and reconnects; the rejected load needs nothing more.
+  setupOfflineScreen(win)
+  win.loadURL(YTM_URL).catch(() => {})
   return win
 }

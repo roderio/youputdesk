@@ -1,7 +1,7 @@
 {
   "name": "youputdesk",
   "productName": "YouputDesk",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "YouTube Music desktop app with an equalizer, synced lyrics, themes, a mini player and global hotkeys",
   "type": "module",
   "main": "out/main/index.js",
@@ -125,6 +125,9 @@
     },
     "appImage": {
       "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
     }
   },
   "homepage": "https://github.com/roderio/youputdesk",
