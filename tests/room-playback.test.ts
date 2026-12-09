@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { join, newRoom, setEveryoneControls, setMode, setRole, disconnect } from '../src/shared/room/members'
 import {
-  add, addMany, adEnd, adStart, cantPlay, continueWithout, ended, isHeld, loaded, move, pause, play, playNow, positionAt, remove, seek, skip, tick, waitingOn,
+  add, addMany, adEnd, adStart, cantPlay, continueWithout, ended, isHeld, loaded, move, pause, play, playNow, positionAt, remove, seek, setRepeat, shuffle, skip, tick, waitingOn,
 } from '../src/shared/room/playback'
 import { LOAD_HOLD_MS, MAX_ADD, MAX_QUEUE, type AddResult, type Result, type Room } from '../src/shared/room/types'
 
@@ -297,5 +297,92 @@ describe('adding many', () => {
   })
   it('add refuses when the queue is full', () => {
     expect(add(waiting(MAX_QUEUE), 'h', song(999), 'x', T)).toEqual({ ok: false, error: 'queue-full' })
+  })
+})
+
+describe('shuffle and repeat', () => {
+  const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  /** Song 1 playing, songs 2..n queued. */
+  function withQueue(n: number): Room {
+    let r = ok(playNow(base(), 'h', song(1), 'u1', T))
+    for (let i = 2; i <= n; i++) r = ok(add(r, 'h', song(i), `u${i}`, T))
+    return r
+  }
+  /** The load hold runs out, then the song plays to its end. */
+  const finish = (r: Room) => {
+    const start = r.playback.at + LOAD_HOLD_MS + 1
+    const going = tick(r, start)
+    return ok(ended(going, 'h', going.playback.seq, start + 1000 * going.playback.item!.duration))
+  }
+
+  it('shuffle reorders the queue once, for control only', () => {
+    const r = withQueue(6)
+    const out = ok(shuffle(r, 'h', seeded(1)))
+    expect(out.queue.map((q) => q.uid)).not.toEqual(r.queue.map((q) => q.uid))
+    expect(out.queue.map((q) => q.uid).sort()).toEqual(r.queue.map((q) => q.uid).sort())
+    expect(r.queue.map((q) => q.uid)).toEqual(['u2', 'u3', 'u4', 'u5', 'u6'])
+    expect(shuffle(r, 's', seeded(1))).toEqual({ ok: false, error: 'not-allowed' })
+    expect(shuffle(r, 'nobody', seeded(1))).toEqual({ ok: false, error: 'unknown-member' })
+  })
+
+  it('repeat queue brings played songs back in order when the queue runs out', () => {
+    let r = ok(setRepeat(withQueue(2), 'h', 'queue'))
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u2')
+    expect(r.played.map((q) => q.uid)).toEqual(['u1'])
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(r.queue.map((q) => q.uid)).toEqual(['u2'])
+    expect(r.played).toEqual([])
+  })
+
+  it('repeat queue with a single song keeps playing it', () => {
+    let r = ok(setRepeat(withQueue(1), 'h', 'queue'))
+    const seq = r.playback.seq
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(r.playback.seq).toBe(seq + 1)
+    expect(r.queue).toEqual([])
+    expect(r.played).toEqual([])
+  })
+
+  it('without repeat the room goes silent after the last song', () => {
+    const r = finish(withQueue(1))
+    expect(r.playback.item).toBeNull()
+    expect(r.played.map((q) => q.uid)).toEqual(['u1'])
+  })
+
+  it('repeat one restarts the song at its end with a new seq', () => {
+    let r = ok(setRepeat(withQueue(2), 'h', 'one'))
+    const seq = r.playback.seq
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(r.playback).toMatchObject({ seq: seq + 1, position: 0 })
+    expect(r.queue.map((q) => q.uid)).toEqual(['u2'])
+    expect(r.played).toEqual([])
+  })
+
+  it('skip under repeat one moves on', () => {
+    const r = ok(setRepeat(withQueue(2), 'h', 'one'))
+    const out = ok(skip(r, 'h', r.playback.seq, T))
+    expect(out.playback.item?.uid).toBe('u2')
+    expect(out.played.map((q) => q.uid)).toEqual(['u1'])
+  })
+
+  it('played keeps at most 200', () => {
+    let r = withQueue(1)
+    for (let i = 2; i <= 205; i++) {
+      r = { ...r, queue: [{ ...song(i), uid: `u${i}`, addedBy: 'h' }] }
+      r = ok(skip(r, 'h', r.playback.seq, T))
+    }
+    expect(r.played).toHaveLength(200)
+    expect(r.played[0].uid).toBe('u5')
+    expect(r.played.at(-1)?.uid).toBe('u204')
+  })
+
+  it('setRepeat needs control', () => {
+    const r = withQueue(2)
+    expect(setRepeat(r, 's', 'one')).toEqual({ ok: false, error: 'not-allowed' })
+    expect(ok(setRepeat(r, 'h', 'queue')).repeat).toBe('queue')
   })
 })

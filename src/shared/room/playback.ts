@@ -4,7 +4,7 @@
  */
 import { can, findMember } from './members'
 import {
-  fail, LOAD_HOLD_MS, MAX_ADD, MAX_QUEUE, okResult,
+  fail, LOAD_HOLD_MS, MAX_ADD, MAX_PLAYED, MAX_QUEUE, okResult,
   type AddResult, type AdInfo, type Member, type NewItem, type Playback, type QueueItem, type Result, type Room,
 } from './types'
 import type { Permission } from './members'
@@ -55,9 +55,23 @@ function newSong(room: Room, item: QueueItem | null, now: number): Room {
   return settle({ ...room, members, playback }, now)
 }
 
+/**
+ * Moves on to the next song. The one that just played goes onto `played` (oldest dropped past MAX_PLAYED). With Repeat
+ * queue and nothing left waiting, `played` becomes the queue again; its uids are free to reuse as nothing queued has them.
+ */
 const nextSong = (room: Room, now: number): Room => {
-  const [next, ...rest] = room.queue
-  return newSong({ ...room, queue: rest }, next ?? null, now)
+  let { queue, played } = room
+  const done = room.playback.item
+  if (done) {
+    played = played.length >= MAX_PLAYED ? played.slice(played.length - MAX_PLAYED + 1) : played.slice()
+    played.push(done)
+  }
+  if (queue.length === 0 && room.repeat === 'queue' && played.length > 0) {
+    queue = played
+    played = []
+  }
+  const [next, ...rest] = queue
+  return newSong({ ...room, queue: rest, played }, next ?? null, now)
 }
 
 const validItem = (item: NewItem): boolean => Number.isFinite(item.duration) && item.duration > 0
@@ -140,6 +154,27 @@ export function move(room: Room, by: string, uid: string, toIndex: number): Resu
   return okResult({ ...room, queue: [...rest.slice(0, at), item, ...rest.slice(at)] })
 }
 
+/** Mixes the waiting songs (Fisher-Yates on a copy). `rand` is injected so tests are repeatable. */
+export function shuffle(room: Room, by: string, rand: () => number): Result {
+  if (!findMember(room, by)) return fail('unknown-member')
+  if (!can(room, by, 'control')) return fail('not-allowed')
+  const queue = room.queue.slice()
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    const t = queue[i]
+    queue[i] = queue[j]
+    queue[j] = t
+  }
+  return okResult({ ...room, queue })
+}
+
+export function setRepeat(room: Room, by: string, mode: Room['repeat']): Result {
+  if (!findMember(room, by)) return fail('unknown-member')
+  if (!can(room, by, 'control')) return fail('not-allowed')
+  if (mode !== 'off' && mode !== 'queue' && mode !== 'one') return fail('bad-input')
+  return okResult({ ...room, repeat: mode })
+}
+
 export const play = (room: Room, by: string, seq: number, now: number): Result =>
   controlled(room, by, seq, () => ({ ...room, playback: { ...room.playback, playing: true, at: now } }))
 
@@ -169,7 +204,7 @@ export const ENDED_SLACK_S = 5
 export function ended(room: Room, by: string, seq: number, now: number): Result {
   const item = room.playback.item
   if (item && positionAt(room.playback, now) < item.duration - ENDED_SLACK_S) return fail('stale')
-  return reported(room, by, seq, () => nextSong(room, now))
+  return reported(room, by, seq, () => (room.repeat === 'one' && item ? newSong(room, item, now) : nextSong(room, now)))
 }
 
 export const loaded = (room: Room, by: string, seq: number, now: number): Result =>
