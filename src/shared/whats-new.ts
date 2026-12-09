@@ -22,6 +22,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.1',
+    items: [
+      {
+        icon: 'play',
+        title: 'The new player for everyone',
+        text: 'YouputDesk now uses YouTube Music’s new player, with the controls in the middle, even if YouTube Music gave you the classic one. To switch back, set Settings → Player layout to YouTube Music’s choice.',
+        panel: 'settings',
+      },
+      {
+        icon: 'repeatOne',
+        title: 'Repeat one shows correctly',
+        text: 'With the new player, Repeat one no longer shows as Repeat all, and Skip silence now starts the song again instead of moving on to the next one.',
+      },
+    ],
+  },
+  {
     version: '0.6.0',
     items: [
       {
