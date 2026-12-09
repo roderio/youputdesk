@@ -30,11 +30,12 @@ It then adds what the browser tab can't do:
 | --- | --- |
 | **Themes**: built-in palettes, an "Album Art" theme that follows the cover, a theme editor, import/export | <img src="docs/screenshots/themes-panel.png" width="300" alt="Theme picker with AMOLED, Midnight, Sakura and other palettes"> |
 | **Shortcuts**: in-app and global hotkeys, all rebindable, with conflict warnings (`Ctrl+/` lists them) | <img src="docs/screenshots/shortcuts-panel.png" width="300" alt="Shortcuts panel listing rebindable hotkeys"> |
+| **Listening Rooms**: listen with friends in sync. Start a room, share the Join button on your Discord status or a link, and everyone hears the same song at the same moment, with a shared queue. You choose who gets in and who controls playback | <img src="docs/screenshots/rooms-panel.png" width="300" alt="Room panel with three listeners, room settings and a shared queue"> |
 | **Ad alerts and accessibility**: a banner and Windows notification when an ad plays, one-key skip when YouTube allows it, high contrast, reduced motion and screen reader announcements | <img src="docs/screenshots/settings-panel.png" width="300" alt="Settings panel with ad alerts and accessibility options"> |
 
 Plus:
 
-- **Discord**: "Listening to…" status
+- **Discord**: "Listening to…" status, with a Join room button while you're in a room
 - **Private by default**: no accounts, no analytics, and nothing leaves your PC until you allow it
 
 ## Install
@@ -125,8 +126,8 @@ from time to time, and fixes reach installed copies through the automatic update
 ## Privacy & security
 
 No accounts, no analytics, no tracking. The first time it opens, YouputDesk asks which optional features
-may talk to other services (Discord status, online lyrics, update checks), and nothing is sent until you
-choose. See [PRIVACY.md](PRIVACY.md) for exactly what goes where, and [SECURITY.md](SECURITY.md) for how the
+may talk to other services (Discord status, online lyrics, update checks, listening rooms), and nothing is
+sent until you choose. See [PRIVACY.md](PRIVACY.md) for exactly what goes where, and [SECURITY.md](SECURITY.md) for how the
 app is hardened and how to report a vulnerability.
 
 If Google ever refuses sign-in ("This browser or app may not be secure"), press `Alt` →
