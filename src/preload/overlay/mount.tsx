@@ -18,6 +18,7 @@ import { ShortcutsPanel } from './ShortcutsPanel'
 import { ThemesPanel } from './ThemesPanel'
 import { RoomPanel } from './RoomPanel'
 import { PANELS, Toolbar } from './Toolbar'
+import { keepTypingInside } from './typing'
 import { STYLES } from './styles'
 
 function Drawer() {
@@ -90,6 +91,7 @@ function makeRoot(tag: string, hostStyle: string): ShadowRoot {
   host.setAttribute('style', hostStyle)
   const shadow = host.attachShadow({ mode: 'closed' })
   shadowRoots.push(shadow)
+  keepTypingInside(shadow)
   const sheet = new CSSStyleSheet()
   sheet.replaceSync(STYLES)
   shadow.adoptedStyleSheets = [sheet]
