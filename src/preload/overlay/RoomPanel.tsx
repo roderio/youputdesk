@@ -6,7 +6,7 @@ import { can, findMember } from '../../shared/room/members'
 import type { RoomView } from '../../shared/room/protocol'
 import { MAX_QUEUE, type JoinMode, type Member } from '../../shared/room/types'
 import { canAddCurrent, memberActions, rowActions, skipVote } from '../../shared/room/ui'
-import { dropInvite, joinRoom, leaveRoom, sendRoom, setPersonalPause, signIn, startRoom } from '../room'
+import { dropInvite, joinRoom, leaveRoom, sendRoom, signIn, startRoom } from '../room'
 import { addMyQueue, addSong } from '../room-adding'
 import { toast, updateSettings, useUi } from '../store'
 import { Icon } from './icons'
@@ -143,7 +143,9 @@ class QueueRow extends Component<QueueRowProps> {
 /** Shuffle and repeat for the room. Everyone sees the state; only people with control can change it. */
 function PlayControls({ view, you }: { view: RoomView; you: string }) {
   const control = can(view, you, 'control')
-  const vote = skipVote(view, you)
+  const away = useUi((s) => s.room.away)
+  // On your own you don't vote; the button would only come back when the relay's view catches up.
+  const vote = away ? null : skipVote(view, you)
   const repeat = (mode: 'queue' | 'one') => sendRoom({ t: 'setRepeat', mode: view.repeat === mode ? 'off' : mode })
   return (
     <div class="room-controls">
@@ -219,7 +221,6 @@ function AddMenu() {
 
 function InRoom({ view, you }: { view: RoomView; you: string }) {
   const phase = useUi((s) => s.room.phase)
-  const away = useUi((s) => s.room.personalPause)
   const discordOn = useUi((s) => s.settings.discord.enabled)
   const isHost = can(view, you, 'settings')
   const now = view.playback.item
@@ -240,15 +241,6 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
         <Button icon="link" onClick={invite}>Invite</Button>
         <Button icon="exit" onClick={leaveRoom}>Leave</Button>
       </div>
-
-      {away && (
-        <div class="room-away">
-          <Icon name="pause" size={18} />
-          <span>Paused just for you. The room plays on.</span>
-          <span class="spacer" />
-          <Button primary icon="play" onClick={() => setPersonalPause(false)}>Back to room</Button>
-        </div>
-      )}
 
       <div class="room-members">
         {view.members.map((m) => <MemberRow key={m.id} view={view} you={you} m={m} />)}

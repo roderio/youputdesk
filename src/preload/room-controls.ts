@@ -5,9 +5,10 @@
  */
 import { can } from '../shared/room/members'
 import { gate, type GateCmd, type GateCtx } from '../shared/room/gate'
+import { SEL } from '../shared/selectors'
 import { positionAt } from '../shared/room/playback'
-import { hookMediaActions, MEDIA_ACTION_EVENT, playerCommand } from './page'
-import { inRoom, sendRoom, serverNow, setPersonalPause } from './room'
+import { barToggle, clickTarget, hookMediaActions, MEDIA_ACTION_EVENT, playerCommand } from './page'
+import { inRoom, openSongPrompt, sendRoom, serverNow, setAway } from './room'
 import { getState, subscribe, toast } from './store'
 
 type Own = 'pause' | 'play' | 'seek' | 'load'
@@ -35,21 +36,23 @@ export const clearSongClick = (): void => {
 }
 
 export function gateCtx(): GateCtx {
-  const { view, you, personalPause } = getState().room
+  const { view, you, away } = getState().room
   const pb = view?.playback
   return {
     inRoom: inRoom() && !!view && !!you,
     canControl: !!view && !!you && can(view, you, 'control'),
-    personalPause,
+    canSkip: !!view && !!you && can(view, you, 'skip'),
+    away,
     hasSong: !!pb?.item,
     seq: pb?.seq ?? 0,
     playing: !!pb?.playing,
     position: pb ? positionAt(pb, serverNow()) : 0,
     duration: pb?.item?.duration ?? 0,
+    repeat: view?.repeat ?? 'off',
   }
 }
 
-const PAUSED_NOTICE = 'Paused just for you. Press play to catch up with the room'
+const PAUSED_NOTICE = 'Paused on your own. Press play to catch up with the room'
 
 /** Runs a playback control through the room's rules. True when the room handled it; false: do it as usual. */
 export function roomGate(cmd: GateCmd, arg = 0): boolean {
@@ -61,14 +64,14 @@ export function roomGate(cmd: GateCmd, arg = 0): boolean {
       sendRoom(r.message)
       return true
     case 'personalPause':
-      setPersonalPause(true)
+      setAway('paused')
       markOwn('pause')
       playerCommand('pause')
       toast(PAUSED_NOTICE, 'pause')
       return true
     case 'backToRoom':
       // The sync loop picks it up from here: loads, seeks and plays to where the room is.
-      setPersonalPause(false)
+      setAway(null)
       return true
     case 'blocked':
       toast(r.notice, 'info')
@@ -85,7 +88,9 @@ const BAR_BUTTONS: [string, GateCmd, number][] = [
   ['ytmusic-player-bar .fast-forward-button', 'seekBy', 30],
 ]
 const PROGRESS_BAR = 'ytmusic-player-bar #progress-bar'
-/** Where a song gets started from the page: list rows, cards, play buttons, links to a song. */
+const PLAYER_BAR = 'ytmusic-player-bar'
+/** Where a song gets started from the page: list rows, cards, play buttons, links to a song. Clicks the prompt misses
+ * here are still noticed (room-sync's pageStart). */
 const SONG_STARTERS = [
   'ytmusic-responsive-list-item-renderer',
   'ytmusic-two-row-item-renderer',
@@ -95,18 +100,26 @@ const SONG_STARTERS = [
 ].join(', ')
 /** Shown on the player bar's buttons while they're the host's. */
 const LOCKED_CLASS = 'youputdesk-room-locked'
+/** The next button's own: officers can skip without control. */
+const SKIP_LOCKED_CLASS = 'youputdesk-room-skip-locked'
+const SKIP_TIP: [string, string] = ['ytmusic-player-bar .next-button', 'Only the host can skip in this room']
 const LOCKED_TIP: [string, string][] = [
-  ['ytmusic-player-bar .next-button', 'Only the host can skip in this room'],
   ['ytmusic-player-bar .previous-button', 'Only the host can go back in this room'],
   ['ytmusic-player-bar .rewind-button', 'Only the host can seek in this room'],
   ['ytmusic-player-bar .fast-forward-button', 'Only the host can seek in this room'],
   [PROGRESS_BAR, 'Only the host can seek in this room'],
+  [SEL.shuffleButton, 'Only the host can shuffle in this room'],
+  [SEL.repeatButton, 'Only the host can change repeat in this room'],
 ]
 
 const within = (e: Event, selector: string): Element | null => {
   for (const el of e.composedPath()) if (el instanceof Element && el.matches(selector)) return el
   return null
 }
+
+/** The element a click landed on that the page's own scripts can find (not inside a shadow root). */
+const pageTarget = (e: Event): Element | null =>
+  (e.composedPath().find((n) => n instanceof Element && n.getRootNode() === document) as Element | undefined) ?? null
 
 function stop(e: Event): void {
   e.preventDefault()
@@ -130,46 +143,72 @@ export function setupRoomControls(): void {
   hookMediaActions()
 
   const onClick = (e: MouseEvent) => {
-    if (within(e, SONG_STARTERS)) songClickAt = Date.now()
     const ctx = gateCtx()
+    // While the room has a song, ask before a click starts another one (on your own, the page is yours).
+    if (ctx.inRoom && ctx.hasSong && !ctx.away && !within(e, PLAYER_BAR)) {
+      const el = pageTarget(e)
+      // Our own overlay and toolbar never start a song.
+      const target = el && !el.tagName.startsWith('YOUPUTDESK-') ? clickTarget(el) : null
+      if (target) {
+        stop(e)
+        openSongPrompt(target)
+        return
+      }
+    }
+    if (within(e, SONG_STARTERS)) songClickAt = Date.now()
     if (!ctx.inRoom || !ctx.hasSong) return
+    // A control the gate leaves to you goes ahead as usual (stopped only when the room took it).
+    const toggle = barToggle(e.composedPath())
+    if (toggle) {
+      if (roomGate(toggle)) stop(e)
+      return
+    }
     for (const [selector, cmd, arg] of BAR_BUTTONS) {
       if (within(e, selector)) {
-        stop(e)
-        roomGate(cmd, arg)
+        if (roomGate(cmd, arg)) stop(e)
         return
       }
     }
   }
+  const progressRoom = (e: Event): Element | null => {
+    const bar = within(e, PROGRESS_BAR)
+    return bar && gate('seekTo', 0, gateCtx()).do !== 'local' ? bar : null
+  }
   // The progress bar seeks on press, so it's caught before the click.
   const onPress = (e: PointerEvent) => {
-    const bar = within(e, PROGRESS_BAR)
-    const ctx = gateCtx()
-    if (!bar || !ctx.inRoom || !ctx.hasSong) return
+    const bar = progressRoom(e)
+    if (!bar) return
     stop(e)
     roomGate('seekTo', progressTarget(e, bar))
   }
   window.addEventListener('click', onClick, true)
   window.addEventListener('pointerdown', onPress, true)
   window.addEventListener('mousedown', (e) => {
-    const ctx = gateCtx()
-    if (ctx.inRoom && ctx.hasSong && within(e, PROGRESS_BAR)) stop(e)
+    if (progressRoom(e)) stop(e)
   }, true)
 
   // Controls that are the host's look it, with the reason on hover.
   let locked = false
-  const mark = () => {
-    const ctx = gateCtx()
-    const now = ctx.inRoom && ctx.hasSong && !ctx.canControl
-    document.documentElement.classList.toggle(LOCKED_CLASS, now)
-    if (now === locked && !now) return
-    locked = now
-    for (const [selector, tip] of LOCKED_TIP) {
+  let skipLocked = false
+  const tips = (list: [string, string][], on: boolean) => {
+    for (const [selector, tip] of list) {
       const el = document.querySelector(selector)
       if (!el) continue
-      if (now) el.setAttribute('title', tip)
+      if (on) el.setAttribute('title', tip)
       else if (el.getAttribute('title') === tip) el.removeAttribute('title')
     }
+  }
+  const mark = () => {
+    const ctx = gateCtx()
+    const roomBar = ctx.inRoom && ctx.hasSong && !ctx.away
+    const now = roomBar && !ctx.canControl
+    const skipNow = roomBar && !ctx.canSkip
+    document.documentElement.classList.toggle(LOCKED_CLASS, now)
+    document.documentElement.classList.toggle(SKIP_LOCKED_CLASS, skipNow)
+    if (now || locked) tips(LOCKED_TIP, now)
+    if (skipNow || skipLocked) tips([SKIP_TIP], skipNow)
+    locked = now
+    skipLocked = skipNow
   }
   subscribe(mark)
   // YouTube Music redraws the player bar now and then.

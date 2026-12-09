@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerState } from '../src/shared/ipc'
-import { join, newRoom, setEveryoneControls, setMode, setRole, setVoting } from '../src/shared/room/members'
+import { disconnect, join, newRoom, setEveryoneControls, setMode, setRole, setVoting } from '../src/shared/room/members'
 import { add, playNow, setSolo } from '../src/shared/room/playback'
 import { viewFor, type RoomView } from '../src/shared/room/protocol'
 import type { Result, Room } from '../src/shared/room/types'
-import { canAddCurrent, memberActions, rowActions, skipVote } from '../src/shared/room/ui'
+import { canAddCurrent, fillerId, memberActions, rowActions, skipVote } from '../src/shared/room/ui'
 
 const ok = (r: Result): Room => {
   if (!r.ok) throw new Error(r.error)
@@ -112,5 +112,34 @@ describe('skipVote', () => {
     const r = voting()
     expect(skipVote(v(ok(setEveryoneControls(r, 'h', true)), 'm1'), 'm1')).toBeNull()
     expect(skipVote(v({ ...r, playback: { ...r.playback, item: null } }, 'm1'), 'm1')).toBeNull()
+  })
+})
+
+describe('fillerId', () => {
+  /** Host h, then a (joined at 1) and b (joined at 2). */
+  function three(): Room {
+    let r = ok(setMode(newRoom('r', { id: 'h', name: 'H' }, 0), 'h', 'public'))
+    r = ok(join(r, { id: 'a', name: 'A' }, 1))
+    return ok(join(r, { id: 'b', name: 'B' }, 2))
+  }
+
+  it('is the host while they follow the room', () => {
+    expect(fillerId(v(three(), 'a'))).toBe('h')
+  })
+
+  it('fillerId skips a solo host', () => {
+    const r = ok(setSolo(three(), 'h', true, 0))
+    expect(fillerId(v(r, 'b'))).toBe('a')
+    // The longest-present member who's in sync and connected.
+    expect(fillerId(v(ok(setSolo(r, 'a', true, 0)), 'b'))).toBe('b')
+    expect(fillerId(v(disconnect(r, 'a', 5), 'b'))).toBe('b')
+    // A host who dropped doesn't keep the room going either.
+    expect(fillerId(v(disconnect(three(), 'h', 5), 'b'))).toBe('a')
+  })
+
+  it('fillerId is null when everyone is solo', () => {
+    let r = three()
+    for (const id of ['h', 'a', 'b']) r = ok(setSolo(r, id, true, 0))
+    expect(fillerId(v(r, 'a'))).toBeNull()
   })
 })

@@ -81,9 +81,13 @@ async function update(): Promise<void> {
   const s: PlayerState | null = player.state
   const user = client?.user
   if (!connected || !user) return
-  const view = currentRoom()?.view ?? null
+  const current = currentRoom()
+  const view = current?.view ?? null
   const room = view ? { roomId: view.id, mode: view.mode } : null
-  const song = presenceSong(s, view ? { item: view.playback.item } : null)
+  const solo = !!view?.members.find((m) => m.id === current?.you)?.solo
+  const song = presenceSong(s, view ? { item: view.playback.item, solo } : null)
+  // On your own during your own ad: keep the status you had (your song, and Join room) rather than clear it.
+  if (!song && room && solo) return
   const show =
     song && presenceVisible({ playing: song.playing, ad: false, showWhenPaused: store.get('discord.showWhenPaused'), inRoom: !!room })
   // During a room's ad the song stands still, so it reads as waiting rather than paused.

@@ -7,8 +7,8 @@ import { pickBatch, type Progress, type UpNext } from '../shared/room/adding'
 import { MAX_ADD, type NewItem } from '../shared/room/types'
 import { parsePlaylistPage, parseSong } from '../shared/room/ytm'
 import { SEL } from '../shared/selectors'
-import { closeMenu, readMenuTarget } from './page'
-import { getNote, inRoom, sendAdd, setNote } from './room'
+import { closeMenu, readMenuTarget, type SongTarget } from './page'
+import { getNote, inRoom, sendAdd, sendRoom, setNote } from './room'
 import { watchMenus, type MenuHooks } from './room-menu'
 import { getState, subscribe, toast } from './store'
 import { fetchPlaylistPage, fetchSong } from './ytm-api'
@@ -91,6 +91,21 @@ export async function addMyQueue(): Promise<void> {
   if (source.length === 0) return toast('Your queue was empty when you joined.', 'info')
   if (!inRoom()) return
   sendBatch(source, progress?.from ?? 0, false, { key: 'queue', title: '' })
+}
+
+/** "Add to the room's queue" in the prompt: the same as the menu item. */
+export function addTarget(t: SongTarget): void {
+  if (t.videoId) void addSong(t.videoId, t.item)
+  else if (t.playlistId) void addPlaylist(t.playlistId, { again: false })
+}
+
+/** "Play for everyone": the song now, for the whole room. A playlist or album plays only its first song. */
+export async function playForEveryone(t: SongTarget): Promise<void> {
+  let item = t.item ?? null
+  if (!item && t.videoId) item = parseSong(await fetchSong(t.videoId))
+  else if (!item && t.playlistId) item = parsePlaylistPage(await fetchPlaylistPage(t.playlistId, null))?.items.find((i) => i.duration > 0) ?? null
+  if (!item) return toast(t.videoId || t.item ? SONG_FAILED : LIST_FAILED, 'warning')
+  if (inRoom()) sendRoom({ t: 'playNow', item })
 }
 
 /** Our page's index for a menu renderer, so the main world finds the same one. */

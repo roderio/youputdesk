@@ -27,7 +27,8 @@ const REDUCE_MOTION_CSS = `
 
 /** In a listening room without control: the player bar's skip and seek controls are the host's, and look it. */
 const ROOM_LOCKED_CSS = `
-html.youputdesk-room-locked ytmusic-player-bar :is(.next-button, .previous-button, .rewind-button, .fast-forward-button) { opacity: 0.38 !important; }
+html.youputdesk-room-locked ytmusic-player-bar :is(.previous-button, .rewind-button, .fast-forward-button, yt-icon-button.shuffle, yt-icon-button.repeat) { opacity: 0.38 !important; }
+html.youputdesk-room-skip-locked ytmusic-player-bar .next-button { opacity: 0.38 !important; }
 html.youputdesk-room-locked ytmusic-player-bar #progress-bar { opacity: 0.5 !important; cursor: not-allowed !important; }
 `
 

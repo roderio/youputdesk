@@ -64,3 +64,14 @@ export function continueVote(view: RoomView, you: string, target: string): VoteS
   if (!view.voting || !voters.includes(you)) return null
   return voteState(view.votes.continue[target] ?? [], voters, you)
 }
+
+/**
+ * Whose app keeps a silent room going with what YouTube Music plays next: the host, unless they're on their own or
+ * dropped, then the longest-present member who's connected and in sync. Never someone on their own; null if nobody.
+ */
+export function fillerId(view: RoomView): string | null {
+  const inSync = view.members.filter((m) => m.connected && !m.solo)
+  const host = inSync.find((m) => m.role === 'host')
+  if (host) return host.id
+  return inSync.reduce<(typeof inSync)[number] | null>((a, m) => (!a || m.joinedAt < a.joinedAt ? m : a), null)?.id ?? null
+}

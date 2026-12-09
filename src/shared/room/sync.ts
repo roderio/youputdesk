@@ -2,6 +2,7 @@
  * Keeping one player in step with the room. syncStep looks at what this player is doing and what the room says
  * should be happening, and names the one thing to do next. The caller does it, then asks again. Pure.
  */
+import type { Away } from './gate'
 import { positionAt } from './playback'
 import type { RoomView } from './protocol'
 import { DRIFT_S } from './types'
@@ -15,8 +16,8 @@ export interface SyncLocal {
 }
 
 export interface SyncOpts {
-  /** This person paused for themselves; the room plays on without them until they resume. */
-  personalPause: boolean
+  /** This person paused on their own or is listening to something else; the room plays on without them. */
+  away: Away
   /** This person can't play the room's song and sits it out. */
   sittingOut: boolean
   /** The last song (`seq`) this player reported loaded and ended for, so each goes out once. */
@@ -45,12 +46,12 @@ export function syncStep(local: SyncLocal | null, view: RoomView, serverNow: num
   const clockOver = !held && target >= end && opts.reported.ended !== pb.seq
 
   if (local?.ad) return NONE
-  // Sitting out or paused for yourself: hands off the player, but still say when the room's song is over, in case
-  // nobody else is playing it.
-  if (opts.sittingOut || opts.personalPause) {
+  // Sitting out or away: hands off the player, but still say when the room's song is over, in case nobody else is
+  // playing it.
+  if (opts.sittingOut || opts.away) {
     if (clockOver) return { do: 'report', message: 'ended' }
-    // Away on a personal pause: don't make the room wait for this player to load each new song.
-    if (opts.personalPause && opts.reported.loaded !== pb.seq) return { do: 'report', message: 'loaded' }
+    // Away: don't make the room wait for this player to load each new song.
+    if (opts.away && opts.reported.loaded !== pb.seq) return { do: 'report', message: 'loaded' }
     return NONE
   }
   if (local === null || local.videoId !== pb.item.videoId) return { do: 'load', videoId: pb.item.videoId }

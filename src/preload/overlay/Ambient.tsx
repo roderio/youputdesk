@@ -1,9 +1,10 @@
-/** Lightweight UI that floats over the page: the ad banner, the room's ad wait, and toasts. */
+/** Lightweight UI that floats over the page: the ad banner, the room's bars, and toasts. */
 import { useEffect, useState } from 'preact/hooks'
 import { waitLines } from '../../shared/room/wait'
 import { prettyAccelerator } from '../../shared/shortcuts'
 import { runAction } from '../actions'
 import { inRoom, sendRoom, serverNow } from '../room'
+import { catchUp } from '../room-sync'
 import { dismissToast, getState, useUi } from '../store'
 import { Icon } from './icons'
 import { Keys } from './ui'
@@ -33,14 +34,41 @@ export function AdBanner() {
   )
 }
 
+/** The room's bars under YouTube Music's top bar (lower while our ad banner shows): on your own, then the ad wait. */
+export function RoomBars() {
+  const below = useUi((s) => s.ad.active && s.settings.notifications.ads)
+  return (
+    <div class={`room-bars ${below ? 'below' : ''}`}>
+      <RoomAwayBar />
+      <RoomWaitBanner />
+    </div>
+  )
+}
+
+const AWAY_TEXT = { own: "You're listening on your own", paused: 'Paused on your own' }
+
+/** Off the room's song, by choice or not: says so, with Catch up. Stays until Catch up, Play or Leave. */
+function RoomAwayBar() {
+  const away = useUi((s) => s.room.away)
+  const shown = useUi((s) => (s.room.phase === 'in' || s.room.phase === 'reconnecting') && (!!s.room.away || s.room.outOfSync))
+  if (!shown) return null
+  return (
+    <div class="room-away" role="status">
+      <Icon name={away === 'paused' ? 'pause' : 'people'} size={16} />
+      <span>{away ? AWAY_TEXT[away] : 'Out of sync with the room'}</span>
+      <span aria-hidden="true">·</span>
+      <button type="button" class="link" onClick={catchUp}>Catch up</button>
+    </div>
+  )
+}
+
 /**
  * While the room waits for someone's ad, everyone sees who it's waiting for and how long, with "Continue without"
  * for those allowed to press it. The person in the ad is told everyone's waiting.
  */
-export function RoomWaitBanner() {
+function RoomWaitBanner() {
   const room = useUi((s) => s.room)
   const ownAd = useUi((s) => s.ad)
-  const adBannerOn = useUi((s) => s.settings.notifications.ads)
   const announce = useUi((s) => s.settings.accessibility.announce)
   const [, setTick] = useState(0)
   const [spoken, setSpoken] = useState('')
@@ -66,7 +94,7 @@ export function RoomWaitBanner() {
   const name = (id: string) => room.view?.members.find((m) => m.id === id)?.name ?? ''
   return (
     <>
-      <div class={`room-wait ${ownAd.active && adBannerOn ? 'below' : ''}`} role="group" aria-label="The room is waiting">
+      <div class="room-wait" role="group" aria-label="The room is waiting">
         {lines.map((l) => (
           <div class="room-wait-line" key={l.id}>
             <Icon name="people" size={16} />
@@ -76,7 +104,8 @@ export function RoomWaitBanner() {
                 Skip <Icon name="next" size={16} />
               </button>
             )}
-            {l.vote && (
+            {/* On your own you don't vote (the relay doesn't count you either). */}
+            {l.vote && !room.away && (
               <button type="button" class="btn" aria-pressed={l.vote.voted}
                 onClick={() => sendRoom({ t: 'voteContinue', id: l.id, on: !l.vote!.voted })}>
                 Vote to go on ({l.vote.count} of {l.vote.needed})

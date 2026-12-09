@@ -1,16 +1,23 @@
 /**
  * Who can control, applied to every playback control in the app: keys, global shortcuts, the tray, the mini player,
  * the taskbar and YouTube Music's own player bar. In a room, a control either drives the room (with control), or
- * steps you out of it for a moment (play/pause without control), or is refused with the reason. Pure.
+ * steps you out of it (play/pause without control), or is refused with the reason. While you're on your own, controls
+ * are yours. Pure.
  */
 
-export type GateCmd = 'playPause' | 'next' | 'previous' | 'seekBy' | 'seekTo'
+export type GateCmd = 'playPause' | 'next' | 'previous' | 'seekBy' | 'seekTo' | 'shuffle' | 'repeat'
+
+/** Off the room's song by choice: paused on your own, or listening to something else. */
+export type Away = null | 'paused' | 'own'
+export type RepeatMode = 'off' | 'queue' | 'one'
 
 export interface GateCtx {
   inRoom: boolean
-  /** This person may play, pause, skip and seek for the room. */
+  /** This person may play, pause, seek, shuffle and set repeat for the room. */
   canControl: boolean
-  personalPause: boolean
+  /** This person may skip for the room (officers can, without control). */
+  canSkip: boolean
+  away: Away
   /** The room has a song (a silent room leaves the player to you). */
   hasSong: boolean
   /** The room's song: its seq, whether it's playing, where it is now (s) and how long it is (s). */
@@ -18,10 +25,15 @@ export interface GateCtx {
   playing: boolean
   position: number
   duration: number
+  repeat: RepeatMode
 }
 
 /** The room messages a control turns into; each is a ClientMessage. */
-export type RoomControl = { t: 'play' | 'pause' | 'skip'; seq: number } | { t: 'seek'; seq: number; position: number }
+export type RoomControl =
+  | { t: 'play' | 'pause' | 'skip'; seq: number }
+  | { t: 'seek'; seq: number; position: number }
+  | { t: 'shuffle' }
+  | { t: 'setRepeat'; mode: RepeatMode }
 
 export type GateResult =
   | { do: 'local' }
@@ -35,29 +47,38 @@ const NOTICE: Record<Exclude<GateCmd, 'playPause'>, string> = {
   previous: 'Only the host can go back in this room',
   seekBy: 'Only the host can seek in this room',
   seekTo: 'Only the host can seek in this room',
+  shuffle: 'Only the host can shuffle in this room',
+  repeat: 'Only the host can change repeat in this room',
 }
+
+/** The order YouTube Music's own repeat button steps through. */
+const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'queue', queue: 'one', one: 'off' }
 
 /** `arg`: seconds to move by (seekBy) or to (seekTo); ignored otherwise. */
 export function gate(cmd: GateCmd, arg: number, ctx: GateCtx): GateResult {
   if (!ctx.inRoom || !ctx.hasSong) return { do: 'local' }
+  // Off the room's song, your controls drive only your own player; Play after a personal pause catches you up.
+  if (ctx.away) return cmd === 'playPause' && ctx.away === 'paused' ? { do: 'backToRoom' } : { do: 'local' }
   if (cmd === 'playPause') {
-    if (ctx.personalPause) return { do: 'backToRoom' }
     if (!ctx.canControl) return { do: 'personalPause' }
     return { do: 'room', message: { t: ctx.playing ? 'pause' : 'play', seq: ctx.seq } }
   }
+  if (cmd === 'next') return ctx.canSkip ? { do: 'room', message: { t: 'skip', seq: ctx.seq } } : { do: 'blocked', notice: NOTICE.next }
   if (!ctx.canControl) return { do: 'blocked', notice: NOTICE[cmd] }
   const seek = (position: number): GateResult => ({
     do: 'room',
     message: { t: 'seek', seq: ctx.seq, position: Math.min(ctx.duration, Math.max(0, position)) },
   })
   switch (cmd) {
-    case 'next':
-      return { do: 'room', message: { t: 'skip', seq: ctx.seq } }
     case 'previous':
       return seek(0)
     case 'seekBy':
       return seek(ctx.position + arg)
     case 'seekTo':
       return seek(arg)
+    case 'shuffle':
+      return { do: 'room', message: { t: 'shuffle' } }
+    case 'repeat':
+      return { do: 'room', message: { t: 'setRepeat', mode: NEXT_REPEAT[ctx.repeat] } }
   }
 }

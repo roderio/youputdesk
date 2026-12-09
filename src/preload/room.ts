@@ -5,10 +5,11 @@
 import { ipcRenderer } from 'electron'
 import { IPC, type RoomEvent } from '../shared/ipc'
 import { AddInFlight, addedText, MAX_UP_NEXT, type AddedWhat, type Progress, type UpNext } from '../shared/room/adding'
+import type { Away } from '../shared/room/gate'
 import type { ClientMessage, RoomView } from '../shared/room/protocol'
 import type { NewItem } from '../shared/room/types'
 import { SEL } from '../shared/selectors'
-import { isSignedIn, readUpNext } from './page'
+import { isSignedIn, readUpNext, type SongTarget } from './page'
 import { getState, setState, subscribe, toast } from './store'
 
 export interface RoomUi {
@@ -21,13 +22,19 @@ export interface RoomUi {
   error: string | null
   /** A join link that arrived before rooms could be used (rooms off, signed out, no name). Joined once ready. */
   pendingLink: string | null
-  /** Paused just for this person: the room plays on, and "Back to room" (or play) catches them up. */
-  personalPause: boolean
+  /** Off the room's song by choice: paused on their own, or listening to something else. Catch up ends it. */
+  away: Away
+  /** The sync stopped following the room for this person without them choosing it (a song that wouldn't play). */
+  outOfSync: boolean
+  /** A song or playlist the person tried to start from the page, while the prompt asks what to do with it. */
+  songPrompt: SongTarget | null
   /** How many songs My queue has (the person's own, and YouTube Music's picks); null until known. */
   upNext: { mine: number; picks: number } | null
 }
 
-export const IDLE_ROOM: RoomUi = { phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null, personalPause: false, upNext: null }
+export const IDLE_ROOM: RoomUi = {
+  phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null, away: null, outOfSync: false, songPrompt: null, upNext: null,
+}
 
 const ERRORS: Record<string, string> = {
   version: 'Update YouputDesk to join this room.',
@@ -55,13 +62,16 @@ const patch = (p: Partial<RoomUi>): void => setState({ room: { ...room(), ...p }
 /** Relay time now, ms. */
 export const serverNow = (): number => Date.now() + room().serverOffset
 
+/** A new room starts in step with it. */
+const FRESH = { away: null, outOfSync: false, songPrompt: null } satisfies Partial<RoomUi>
+
 export function startRoom(): void {
-  patch({ phase: 'connecting', error: null })
+  patch({ phase: 'connecting', error: null, ...FRESH })
   ipcRenderer.send(IPC.roomJoin, 'new')
 }
 
 export function joinRoom(roomId: string): void {
-  patch({ phase: 'connecting', error: null, pendingLink: null })
+  patch({ phase: 'connecting', error: null, pendingLink: null, ...FRESH })
   ipcRenderer.send(IPC.roomJoin, roomId)
 }
 
@@ -119,9 +129,19 @@ function keepUpNext(): void {
 
 export const inRoom = (): boolean => room().phase === 'in' || room().phase === 'reconnecting'
 
-export const setPersonalPause = (on: boolean): void => {
-  if (room().personalPause !== on) patch({ personalPause: on })
+/** Step off the room's song (or back on, with null). The room hears it, so others see "on their own". */
+export function setAway(kind: Away): void {
+  const was = room().away
+  if (was === kind) return
+  patch({ away: kind })
+  if (!was !== !kind) sendRoom({ t: 'setSolo', on: kind !== null })
 }
+
+export const setOutOfSync = (on: boolean): void => {
+  if (room().outOfSync !== on) patch({ outOfSync: on })
+}
+
+export const openSongPrompt = (target: SongTarget | null): void => patch({ songPrompt: target })
 
 /** Rooms are on, YouTube Music is signed in, and there's a name to show: what main needs to join. */
 function canJoin(): boolean {
@@ -171,10 +191,17 @@ function received(e: RoomEvent): void {
       inFlight.clear()
       if (room().phase !== 'idle' || e.state === 'connecting') patch({ phase: e.state === 'closed' ? 'idle' : e.state })
       return
-    case 'welcome':
+    case 'welcome': {
       // Joining (or a reloaded page finding the room), not coming back after a dropped connection.
       if (room().phase !== 'in' && room().phase !== 'reconnecting') keepUpNext()
-      return patch({ phase: 'in', you: e.you, view: e.view, error: null, ...offset })
+      // The relay remembers being on your own across a page reload; this page has to as well, or it would follow the
+      // room while others see "on their own".
+      const solo = !!e.view.members.find((m) => m.id === e.you)?.solo
+      const away = room().away ?? (solo ? 'own' : null)
+      patch({ phase: 'in', you: e.you, view: e.view, error: null, away, ...offset })
+      if (away && !solo) sendRoom({ t: 'setSolo', on: true })
+      return
+    }
     case 'view':
       return patch({ view: e.view, phase: room().phase === 'reconnecting' ? 'in' : room().phase, ...offset })
     case 'pending':

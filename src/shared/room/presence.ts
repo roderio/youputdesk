@@ -42,11 +42,12 @@ export type PresenceSong = Omit<PlayerSong, 'ad'> & {
 
 /**
  * The song for the status. In a room during an ad (or before the player has a song) the room's song stands in, so the
- * status and its Join button stay up; outside a room an ad shows nothing, as before.
+ * status and its Join button stay up; outside a room an ad shows nothing, as before. Someone listening on their own
+ * (`solo`) shows what they hear; during their own ad there's nothing new, and the caller keeps the status it had.
  */
-export function presenceSong(player: PlayerSong | null, room: { item: QueueItem | null } | null): PresenceSong | null {
+export function presenceSong(player: PlayerSong | null, room: { item: QueueItem | null; solo?: boolean } | null): PresenceSong | null {
   const ad = !!player?.ad
-  if (room && (ad || !player?.videoId)) {
+  if (room && !room.solo && (ad || !player?.videoId)) {
     const item = room.item
     if (!item) return null
     return { videoId: item.videoId, title: item.title, artist: item.artist, album: '', artwork: '', playing: false, position: 0, duration: 0, waiting: ad }
