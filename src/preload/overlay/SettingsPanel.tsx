@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 import { useState } from 'preact/hooks'
 import { IPC } from '../../shared/ipc'
-import { FADE_RANGE, UI_SCALES } from '../../shared/settings'
+import { FADE_RANGE, PLAYER_LAYOUTS, playerLayout, UI_SCALES } from '../../shared/settings'
 import { notificationsHelp } from '../../shared/platform'
 import { playChime } from '../chime'
 import { setState, updateSettings, useUi } from '../store'
@@ -158,6 +158,12 @@ export function SettingsPanel() {
         </Row>
         <Row icon="bolt" title="Performance mode" hint="Turns off blur, animations and the visualizer">
           <Switch checked={s.ui.performanceMode} label="Performance mode" onChange={(performanceMode) => updateSettings('ui', { performanceMode })} />
+        </Row>
+        <Row icon="play" title="Player layout" hint="The new player puts the controls in the middle. Changes the next time YouTube Music loads">
+          <select class="select" aria-label="Player layout" value={s.ui.playerLayout}
+            onChange={(e) => updateSettings('ui', { playerLayout: playerLayout((e.target as HTMLSelectElement).value) })}>
+            {PLAYER_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
         </Row>
       </Section>
 

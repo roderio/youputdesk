@@ -1,6 +1,6 @@
 import { app, ipcMain } from 'electron'
 import { IPC, type AdState, type LyricsQuery } from '../shared/ipc'
-import { PAGE_WRITABLE, type PageWritableKey, type Settings } from '../shared/settings'
+import { PAGE_WRITABLE, playerLayout, type PageWritableKey, type Settings } from '../shared/settings'
 import { broadcast, ctx, showMainWindow, toggleMainWindow } from './context'
 import { deleteAllData } from './data'
 import { openExternal } from './external'
@@ -33,6 +33,11 @@ const fromMain = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boole
 export function setupIpc(): void {
   // Even read-only answers go only to our own page: settings and status are nobody else's business.
   ipcMain.handle(IPC.settingsGet, (e) => (fromMain(e) ? store.store : null))
+
+  // Synchronous, and only this one value: the preload needs it before YouTube Music's own code starts.
+  ipcMain.on(IPC.playerLayout, (e) => {
+    e.returnValue = fromMain(e) ? playerLayout(store.get('ui.playerLayout')) : 'auto'
+  })
 
   ipcMain.handle(IPC.settingsSet, (e, key: unknown, value: unknown) => {
     if (!fromMain(e) || !PAGE_WRITABLE.includes(key as PageWritableKey) || typeof value !== 'object' || value === null) return

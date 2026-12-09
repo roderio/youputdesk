@@ -89,7 +89,7 @@ function repeatState(): PlayerState['repeat'] {
   const button = toggleButton('repeat')
   if (button?.getAttribute('aria-pressed') !== 'true') return 'none'
   // The newer layout only says "pressed"; its label tells "repeat one" apart (in English, or with a 1).
-  return /one|1/i.test(button.getAttribute('aria-label') ?? '') ? 'one' : 'all'
+  return /\bone\b|1/i.test(button.getAttribute('aria-label') ?? '') ? 'one' : 'all'
 }
 
 /** Press YTM's own shuffle / repeat button. Returns false if this layout doesn't have one. */
