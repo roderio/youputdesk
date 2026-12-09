@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addedText, parseNote, pickBatch } from '../src/shared/room/adding'
+import { addedText, AddInFlight, parseNote, pickBatch } from '../src/shared/room/adding'
 import type { NewItem } from '../src/shared/room/types'
 
 const song = (n: number, duration = 200): NewItem => ({ videoId: `vid${n}`.padEnd(11, 'x'), title: `Song ${n}`, artist: 'Band', duration })
@@ -89,5 +89,66 @@ describe('parseNote', () => {
     expect(parseNote('upnext', { from: 1 })).toBeNull()
     expect(parseNote('upnext', { mine: [{ ...song(1), videoId: 'short' }], picks: [] })).toBeNull()
     expect(parseNote('upnext', { mine: songs(1001), picks: [] })).toBeNull()
+  })
+})
+
+describe('AddInFlight', () => {
+  const setup = () => {
+    let now = 1_000
+    const adds = new AddInFlight<string>(() => now)
+    return { adds, tick: (ms: number) => (now += ms) }
+  }
+
+  it('refuses an add while the room is reconnecting or not joined yet', () => {
+    const { adds } = setup()
+    expect(adds.start('A', 'reconnecting')).toBe('offline')
+    expect(adds.start('A', 'connecting')).toBe('offline')
+    expect(adds.answer()).toBeNull()
+    expect(adds.start('A', 'in')).toBe('ok')
+  })
+
+  it("pairs the answer with the add in flight, and only once", () => {
+    const { adds } = setup()
+    adds.start('A', 'in')
+    expect(adds.answer()).toBe('A')
+    expect(adds.answer()).toBeNull()
+  })
+
+  it('drops the add in flight on an error from the relay, so the next answer is not taken for it', () => {
+    const { adds } = setup()
+    adds.start('A', 'in')
+    adds.error()
+    expect(adds.start('B', 'in')).toBe('ok')
+    expect(adds.answer()).toBe('B')
+  })
+
+  it("refuses a second add while one is in flight, so it can't steal the first one's answer", () => {
+    const { adds } = setup()
+    adds.start('A', 'in')
+    expect(adds.start('B', 'in')).toBe('busy')
+    expect(adds.answer()).toBe('A')
+    expect(adds.start('B', 'in')).toBe('ok')
+  })
+
+  it('gives up on an add with no answer after 15 s', () => {
+    const { adds, tick } = setup()
+    adds.start('A', 'in')
+    tick(14_999)
+    expect(adds.start('B', 'in')).toBe('busy')
+    tick(2)
+    expect(adds.start('B', 'in')).toBe('ok')
+    expect(adds.answer()).toBe('B')
+    adds.start('C', 'in')
+    tick(15_001)
+    // A late answer for an add given up on pairs with nothing.
+    expect(adds.answer()).toBeNull()
+  })
+
+  it('forgets the add in flight when the connection drops or the room is left', () => {
+    const { adds } = setup()
+    adds.start('A', 'in')
+    adds.clear()
+    expect(adds.answer()).toBeNull()
+    expect(adds.start('B', 'in')).toBe('ok')
   })
 })

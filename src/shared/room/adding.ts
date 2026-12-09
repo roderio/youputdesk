@@ -80,3 +80,41 @@ export function parseNote(key: unknown, value: unknown): Progress | UpNext | nul
   const picks = list(v.picks)
   return mine && picks ? { mine, picks } : null
 }
+
+/** An add with no answer by now never got one (lost to a dropped connection, say). */
+export const ADD_ANSWER_MS = 15_000
+
+/**
+ * The add waiting for the relay's answer. The answer (and an error) names no add, so only one is ever in flight:
+ * then an answer can only be for it, and an error while it's out can only be what became of it, or a sign to stop
+ * waiting. Until it's answered, refused or given up on, further adds are refused.
+ */
+export class AddInFlight<T> {
+  private current: { add: T; at: number } | null = null
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** 'offline': not in the room right now (main drops what it can't send, and the relay refuses it before a welcome). */
+  start(add: T, phase: string): 'ok' | 'offline' | 'busy' {
+    if (phase !== 'in') return 'offline'
+    if (this.current && this.now() - this.current.at <= ADD_ANSWER_MS) return 'busy'
+    this.current = { add, at: this.now() }
+    return 'ok'
+  }
+
+  /** The add an `added` answer is for, or null when none is waiting (or the one waiting was given up on). */
+  answer(): T | null {
+    const c = this.current
+    this.current = null
+    return c && this.now() - c.at <= ADD_ANSWER_MS ? c.add : null
+  }
+
+  /** The relay refused a command: if it was the add, it won't be answered; if not, waiting on it is still unsafe. */
+  error(): void {
+    this.current = null
+  }
+
+  clear(): void {
+    this.current = null
+  }
+}

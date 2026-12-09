@@ -4,7 +4,7 @@
  */
 import { ipcRenderer } from 'electron'
 import { IPC, type RoomEvent } from '../shared/ipc'
-import { addedText, MAX_UP_NEXT, type AddedWhat, type Progress, type UpNext } from '../shared/room/adding'
+import { AddInFlight, addedText, MAX_UP_NEXT, type AddedWhat, type Progress, type UpNext } from '../shared/room/adding'
 import type { ClientMessage, RoomView } from '../shared/room/protocol'
 import type { NewItem } from '../shared/room/types'
 import { SEL } from '../shared/selectors'
@@ -75,22 +75,24 @@ export function sendRoom(m: Exclude<ClientMessage, { t: 'hello' }>): void {
   ipcRenderer.send(IPC.roomCommand, m)
 }
 
-/** Adds waiting for the relay's answer, oldest first. The answer names no add, but they come back in order. */
-const pendingAdds: { what: AddedWhat; at: number; done?: (r: Added) => void }[] = []
 type Added = Extract<RoomEvent, { t: 'added' }>
-/** An add with no answer by now never got one (refused, or lost to a dropped connection). */
-const ADD_ANSWER_MS = 15_000
+/** The add waiting for the relay's answer: one at a time, so an answer can't be taken for another add. */
+const inFlight = new AddInFlight<{ what: AddedWhat; done?: (r: Added) => void }>()
+
+const REFUSED = {
+  offline: "You're not connected to the room right now. Try again in a moment.",
+  busy: 'Still adding your last songs. Try again in a moment.',
+}
 
 /** Send one add of up to 50 songs; the relay's answer becomes a toast, and `done` hears it first. */
 export function sendAdd(items: NewItem[], what: AddedWhat, opts: { allowDuplicates?: boolean; done?: (r: Added) => void } = {}): void {
-  pendingAdds.push({ what, at: Date.now(), done: opts.done })
+  const started = inFlight.start({ what, done: opts.done }, room().phase)
+  if (started !== 'ok') return toast(REFUSED[started], 'info')
   sendRoom({ t: 'addMany', items, ...(opts.allowDuplicates ? { allowDuplicates: true } : {}) })
 }
 
 function answered(r: Added): void {
-  const now = Date.now()
-  while (pendingAdds.length > 0 && now - pendingAdds[0].at > ADD_ANSWER_MS) pendingAdds.shift()
-  const p = pendingAdds.shift()
+  const p = inFlight.answer()
   if (!p) return
   p.done?.(r)
   toast(addedText(p.what, r), r.added > 0 ? 'people' : 'info')
@@ -165,8 +167,8 @@ function received(e: RoomEvent): void {
   switch (e.t) {
     case 'connection':
       if (e.state === 'open') return
-      // Answers to adds sent on the old connection won't come.
-      pendingAdds.length = 0
+      // An answer to an add sent on the old connection won't come.
+      inFlight.clear()
       if (room().phase !== 'idle' || e.state === 'connecting') patch({ phase: e.state === 'closed' ? 'idle' : e.state })
       return
     case 'welcome':
@@ -180,6 +182,7 @@ function received(e: RoomEvent): void {
     case 'pong':
       return patch(offset)
     case 'error': {
+      inFlight.error()
       const text = ERRORS[e.error] ?? ERRORS['bad-input']
       if (room().phase === 'in') {
         if (text) toast(text, 'info')
@@ -191,7 +194,7 @@ function received(e: RoomEvent): void {
     case 'kicked':
       return
     case 'left':
-      pendingAdds.length = 0
+      inFlight.clear()
       return setState({ room: { ...IDLE_ROOM, pendingLink: room().pendingLink, error: LEFT[e.reason] ?? room().error } })
   }
 }
