@@ -7,8 +7,7 @@ export const PARTITION = 'persist:ytm'
 export const DISCORD_CLIENT_ID = '1555010141626044466'
 
 /**
- * The Listening Rooms relay (relay/ in this repo). TODO(maintainer): after `npx wrangler deploy`, put the address it
- * prints here, with wss:// in place of https://. Until then rooms say they aren't available in this build.
- * Development builds can point elsewhere with YOUPUTDESK_ROOM_RELAY.
+ * The Listening Rooms relay (relay/ in this repo, deployed with `npx wrangler deploy`). An empty or malformed value
+ * turns rooms off ("not available in this build"). Development builds can point elsewhere with YOUPUTDESK_ROOM_RELAY.
  */
-export const ROOM_RELAY_URL = ''
+export const ROOM_RELAY_URL = 'wss://youputdesk-rooms.youputdesk.workers.dev'
