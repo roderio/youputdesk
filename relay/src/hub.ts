@@ -2,9 +2,10 @@
  * One room's switchboard: connections in, room changes through the shared state machine, views out. It knows nothing
  * about Cloudflare; the Durable Object in index.ts hands it connections, storage and an alarm.
  */
-import { accept, deny, disconnect, expire, findMember, join, kick, leave, newRoom, requestJoin, setEveryoneControls, setMode, setRole } from '../../src/shared/room/members'
-import { add, adEnd, adStart, cantPlay, continueWithout, ended, loaded, move, pause, play, playNow, remove, seek, skip, tick } from '../../src/shared/room/playback'
+import { accept, deny, disconnect, expire, findMember, join, kick, leave, newRoom, requestJoin, setEveryoneControls, setMode, setRole, setVoting, upgradeRoom } from '../../src/shared/room/members'
+import { add, addMany, adEnd, adStart, cantPlay, continueWithout, ended, loaded, move, pause, play, playNow, remove, seek, setRepeat, setSolo, shuffle, skip, tick } from '../../src/shared/room/playback'
 import { parseClientMessage, PROTOCOL_VERSION, serverMessage, viewFor, type ClientMessage, type ServerMessage } from '../../src/shared/room/protocol'
+import { voteContinue, voteSkip } from '../../src/shared/room/votes'
 import { GRACE_MS, type Result, type Room, type RoomError } from '../../src/shared/room/types'
 
 export interface HubIO {
@@ -57,8 +58,10 @@ export class Hub {
     if (!room) return
     const now = this.io.now()
     this.roomId = room.id
-    let r = room
-    for (const m of room.members) if (!live.includes(m.id) && m.connected) r = disconnect(r, m.id, now)
+    // First, before tick or anything else reads fields an old relay never saved.
+    const saved = upgradeRoom(room)
+    let r = saved
+    for (const m of saved.members) if (!live.includes(m.id) && m.connected) r = disconnect(r, m.id, now)
     this.room = r
     this.io.setAlarm(this.nextAlarm())
   }
@@ -179,6 +182,25 @@ export class Hub {
         return this.apply(connId, setEveryoneControls(room, by, m.on))
       case 'add':
         return this.apply(connId, add(room, by, m.item, this.io.uid(), now))
+      case 'addMany': {
+        const a = addMany(room, by, m.items, m.items.map(() => this.io.uid()), now, m.allowDuplicates)
+        if (!a.ok) return this.error(connId, a.error)
+        // Nothing new: the room is unchanged, so no view, but the sender still hears how it went.
+        if (a.added > 0) this.commit(a.room)
+        return this.send(connId, { t: 'added', added: a.added, skipped: a.skipped, full: a.full })
+      }
+      case 'shuffle':
+        return this.apply(connId, shuffle(room, by, Math.random))
+      case 'setRepeat':
+        return this.apply(connId, setRepeat(room, by, m.mode))
+      case 'voteSkip':
+        return this.apply(connId, voteSkip(room, by, m.seq, m.on, now))
+      case 'voteContinue':
+        return this.apply(connId, voteContinue(room, by, m.id, m.on, now))
+      case 'setVoting':
+        return this.apply(connId, setVoting(room, by, m.on))
+      case 'setSolo':
+        return this.apply(connId, setSolo(room, by, m.on, now))
       case 'playNow':
         return this.apply(connId, playNow(room, by, m.item, this.io.uid(), now))
       case 'remove':
