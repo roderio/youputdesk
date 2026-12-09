@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { addedText, pickBatch } from '../src/shared/room/adding'
+import type { NewItem } from '../src/shared/room/types'
+
+const song = (n: number, duration = 200): NewItem => ({ videoId: `vid${n}`.padEnd(11, 'x'), title: `Song ${n}`, artist: 'Band', duration })
+const songs = (count: number) => Array.from({ length: count }, (_, i) => song(i + 1))
+const titles = (items: NewItem[]) => items.map((i) => i.title)
+
+describe('pickBatch', () => {
+  it('pickBatch skips duplicates within the batch and unplayable songs', () => {
+    const source = [song(1), song(2), song(1), song(3, 0), song(4), song(2), song(5)]
+    const r = pickBatch(source, new Set(), 0, 3)
+    expect(titles(r.items)).toEqual(['Song 1', 'Song 2', 'Song 4'])
+    expect(r.next).toBe(5)
+  })
+
+  it('leaves out songs still waiting in the queue and reaches further to fill the batch', () => {
+    const r = pickBatch(songs(60), new Set([song(2).videoId, song(3).videoId]), 0)
+    expect(r.items).toHaveLength(50)
+    expect(titles(r.items)).not.toContain('Song 2')
+    expect(r.items.at(-1)!.title).toBe('Song 52')
+    expect(r.next).toBe(52)
+  })
+
+  it('pickBatch picks up where it left off and wraps after the end', () => {
+    const source = songs(120)
+    const first = pickBatch(source, new Set(), 0)
+    expect([first.items[0].title, first.items.at(-1)!.title, first.next]).toEqual(['Song 1', 'Song 50', 50])
+    const second = pickBatch(source, new Set(), first.next)
+    expect([second.items[0].title, second.items.at(-1)!.title, second.next]).toEqual(['Song 51', 'Song 100', 100])
+    const third = pickBatch(source, new Set(), second.next)
+    expect([third.items.length, third.items[0].title, third.next]).toEqual([20, 'Song 101', 120])
+    const again = pickBatch(source, new Set(), third.next)
+    expect([again.items[0].title, again.items.at(-1)!.title, again.next]).toEqual(['Song 1', 'Song 50', 50])
+  })
+
+  it('returns nothing when every song left is already waiting', () => {
+    const source = songs(3)
+    expect(pickBatch(source, new Set(source.map((s) => s.videoId)), 0)).toEqual({ items: [], next: 3 })
+    expect(pickBatch([], new Set(), 0)).toEqual({ items: [], next: 0 })
+  })
+})
+
+describe('addedText', () => {
+  const list = (from: number, reachedEnd: boolean, count = 50) => ({ kind: 'list' as const, title: 'Road trip', from, reachedEnd, count })
+  const r = (added: number, skipped = 0, full = false) => ({ added, skipped, full })
+
+  it('names a single song', () => {
+    expect(addedText({ kind: 'song', title: 'Come Together', from: 0, reachedEnd: true, count: 1 }, r(1))).toBe('Added Come Together to the room.')
+  })
+
+  it('counts a list that went in whole, or one with no name', () => {
+    expect(addedText(list(0, true, 24), r(24))).toBe('Added 24 songs to the room.')
+    expect(addedText({ ...list(50, false), title: '' }, r(50))).toBe('Added 50 songs to the room.')
+    expect(addedText(list(0, true, 1), r(1))).toBe('Added 1 song to the room.')
+  })
+
+  it('says which part of a long playlist went in', () => {
+    expect(addedText(list(0, false), r(50))).toBe('Added the first 50 songs of Road trip.')
+    expect(addedText(list(50, false), r(50))).toBe('Added the next 50 songs of Road trip.')
+    expect(addedText(list(100, true, 20), r(20))).toBe('Added the last 20 songs of Road trip.')
+  })
+
+  it('says when the queue filled up part way, or was already full', () => {
+    expect(addedText(list(0, false), r(12, 0, true))).toBe("Added 12 of 50 songs: the room's queue is full (200 songs).")
+    expect(addedText(list(0, false), r(0, 0, true))).toBe("The room's queue is full (200 songs).")
+    expect(addedText({ kind: 'song', title: 'Something', from: 0, reachedEnd: true, count: 1 }, r(0, 0, true))).toBe("The room's queue is full (200 songs).")
+  })
+
+  it('says when every song was already waiting', () => {
+    expect(addedText(list(0, false), r(0, 50))).toBe("Those songs are already in the room's queue.")
+    expect(addedText({ kind: 'song', title: 'Something', from: 0, reachedEnd: true, count: 1 }, r(0, 1))).toBe("Those songs are already in the room's queue.")
+  })
+})
