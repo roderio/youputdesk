@@ -29,6 +29,14 @@ export function findLinkInArgv(argv: string[]): string | null {
 }
 
 /**
+ * The program Windows should start for a youputdesk:// link. The portable build runs from a temporary copy that is gone
+ * once it closes, so it registers the portable exe itself (electron-builder's launcher sets PORTABLE_EXECUTABLE_FILE).
+ */
+export function linkHandlerPath(execPath: string, portableFile: string | undefined): string {
+  return portableFile || execPath
+}
+
+/**
  * The relay to use, or null for none: rooms stay unavailable until a real relay is configured, so a build made before
  * the relay is deployed never sends anything anywhere. Development builds may point at a local relay.
  */
