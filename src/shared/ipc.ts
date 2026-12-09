@@ -1,4 +1,5 @@
 /** IPC channel names and payloads shared by main and preloads. */
+import type { ServerMessage } from './room/protocol'
 
 export interface PlayerState {
   videoId: string
@@ -80,6 +81,12 @@ export interface UpdateStatus {
   reduceMotion: boolean
 }
 
+/** What main tells the page about the room: the relay's messages, plus the connection's ups and downs. */
+export type RoomEvent =
+  | (ServerMessage & { serverOffset?: number })
+  | { t: 'connection'; state: 'connecting' | 'open' | 'reconnecting' | 'closed' }
+  | { t: 'left'; reason: 'you' | 'kicked' | 'ended' | 'refused' | 'signed-out' | 'unavailable' }
+
 /** Offline screen state, pushed by main. */
 export interface OfflineStatus {
   /** A retry is loading right now. */
@@ -109,6 +116,24 @@ export const IPC = {
   miniState: 'mini:state',
   miniCommand: 'mini:command',
   miniPrefs: 'mini:prefs',
+  /** Listening Rooms. page → main: a room message (anything but hello), which main sends to the relay. */
+  roomCommand: 'room:command',
+  /** page → main: join a room by ID, or start one ('new'). */
+  roomJoin: 'room:join',
+  /** page → main: leave the room (or stop waiting to be let in). */
+  roomLeave: 'room:leave',
+  /** main → page: a RoomEvent. */
+  roomEvent: 'room:event',
+  /** page → main (invoke): the room we're in, as a welcome RoomEvent, or null. A reloaded page picks up from here. */
+  roomResume: 'room:resume',
+  /** main → page: an invite link was opened (payload: room ID). The page opens the Room tab and joins once it can. */
+  roomLink: 'room:link',
+  /** page → main (invoke): the invite still waiting to be joined, or null. It outlives page loads (signing in reloads). */
+  roomLinkGet: 'room:link-get',
+  /** page → main: the person set the waiting invite aside ("Not now"). */
+  roomLinkClear: 'room:link-clear',
+  /** page → main: whether YouTube Music is signed in (rooms need an account). */
+  signedIn: 'page:signed-in',
   /** updater window ↔ main */
   updaterStatus: 'updater:status',
   updaterCommand: 'updater:command',

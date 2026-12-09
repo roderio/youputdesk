@@ -16,11 +16,22 @@ export interface ReleaseNote {
     title: string
     text: string
     /** A panel that shows the feature, so the note can offer to open it. */
-    panel?: 'eq' | 'lyrics' | 'themes' | 'shortcuts' | 'settings'
+    panel?: 'eq' | 'lyrics' | 'room' | 'themes' | 'shortcuts' | 'settings'
   }[]
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.6.0',
+    items: [
+      {
+        icon: 'people',
+        title: 'Listening Rooms',
+        text: 'Listen together with friends: start a room, share the Join button on your Discord status, and everyone hears the same song at the same moment, with a shared queue you control.',
+        panel: 'room',
+      },
+    ],
+  },
   {
     version: '0.5.5',
     fixes: true,

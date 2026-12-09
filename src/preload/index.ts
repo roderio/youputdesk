@@ -20,6 +20,9 @@ import { getState, initState, receiveSettings, setState, subscribe, updateSettin
 import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
 import { pauseOffscreenSpinners } from './spinners'
+import { IDLE_ROOM, setupRoomPage } from './room'
+import { setupRoomControls } from './room-controls'
+import { setupRoomSync, syncLog, syncRoom } from './room-sync'
 import { syncVolume } from './volume'
 
 const POLL_MS = 1000
@@ -46,6 +49,7 @@ function startPlayerLoop(): void {
     }
     const player = readPlayer()
     syncVolume(player)
+    syncRoom(player)
     if (!player) return
     if (!samePlayer(getState().player, player)) setState({ player })
     ipcRenderer.send(IPC.playerState, player)
@@ -94,7 +98,7 @@ async function start(): Promise<void> {
     ipcRenderer.invoke(IPC.palette) as Promise<Palette | null>,
     ipcRenderer.invoke(IPC.shortcutStatus) as Promise<{ failed: ActionId[] }>,
     ipcRenderer.invoke(IPC.discordStatus) as Promise<DiscordStatus>,
-    ipcRenderer.invoke(IPC.appInfo) as Promise<{ version: string }>,
+    ipcRenderer.invoke(IPC.appInfo) as Promise<{ version: string; assumeSignedIn?: boolean }>,
   ])
   initState({
     settings,
@@ -112,6 +116,8 @@ async function start(): Promise<void> {
     draftTheme: null,
     recording: false,
     version: info.version,
+    room: IDLE_ROOM,
+    signedIn: null,
   })
 
   // New installs get the welcome tour instead; the notes are for people who had the version before.
@@ -137,6 +143,9 @@ async function start(): Promise<void> {
     startPlayerLoop()
     setupTransitions()
     pauseOffscreenSpinners()
+    setupRoomPage(info.assumeSignedIn === true)
+    setupRoomSync()
+    setupRoomControls()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
     // After an update with new features, say what's new, once.
@@ -152,5 +161,5 @@ if (location.hostname === 'music.youtube.com') {
   start()
   // Debug handle for DevTools (select the "Electron Isolated Context"). Lives only in this
   // isolated world, so YouTube's page scripts can't see it.
-  Object.assign(window, { __youputdesk: { getState, setState, updateSettings, runAction, audio, shadowRoots, skipLog } })
+  Object.assign(window, { __youputdesk: { getState, setState, updateSettings, runAction, audio, shadowRoots, skipLog, syncLog } })
 }

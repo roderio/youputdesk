@@ -25,6 +25,12 @@ const REDUCE_MOTION_CSS = `
 *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 `
 
+/** In a listening room without control: the player bar's skip and seek controls are the host's, and look it. */
+const ROOM_LOCKED_CSS = `
+html.youputdesk-room-locked ytmusic-player-bar :is(.next-button, .previous-button, .rewind-button, .fast-forward-button) { opacity: 0.38 !important; }
+html.youputdesk-room-locked ytmusic-player-bar #progress-bar { opacity: 0.5 !important; cursor: not-allowed !important; }
+`
+
 export function setupTheme(): void {
   const style = document.createElement('style')
   style.id = 'youputdesk-theme'
@@ -36,7 +42,7 @@ export function setupTheme(): void {
     const art = s.settings.theme.artBackground && !s.settings.ui.performanceMode && s.player?.artwork
     const css = themeCss(theme, theme.dynamic ? s.palette : null) + (art ? artBackgroundCss(art) : '') +
       (s.settings.accessibility.highContrast ? HIGH_CONTRAST_CSS : '') + (s.settings.accessibility.reduceMotion ? REDUCE_MOTION_CSS : '') +
-      (wantsPageMotion(s.settings) ? PAGE_MOTION_CSS : '') + SPINNER_CSS
+      (wantsPageMotion(s.settings) ? PAGE_MOTION_CSS : '') + SPINNER_CSS + ROOM_LOCKED_CSS
     if (css === last) return
     last = css
     style.textContent = css

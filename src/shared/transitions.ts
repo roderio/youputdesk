@@ -88,9 +88,12 @@ export class SilenceWatch {
   }
 }
 
-/** Whether to move on now: the song has gone silent near its end, and it isn't about to end by itself anyway. */
-export function shouldSkipSilence({ position, duration, silentFor }: { position: number; duration: number; silentFor: number }): boolean {
-  if (!known(duration)) return false
+/**
+ * Whether to move on now: the song has gone silent near its end, and it isn't about to end by itself anyway. Never in a
+ * listening room, where the room decides when a song ends and YouTube Music's own next song isn't the room's.
+ */
+export function shouldSkipSilence({ position, duration, silentFor, inRoom = false }: { position: number; duration: number; silentFor: number; inRoom?: boolean }): boolean {
+  if (inRoom || !known(duration)) return false
   const remaining = duration - position
   return remaining <= Math.min(END_WINDOW_S, duration / 4) && remaining > 0.5 && silentFor >= SILENCE_HOLD_S
 }

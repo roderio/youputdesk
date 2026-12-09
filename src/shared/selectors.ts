@@ -20,6 +20,8 @@ export const SEL = {
     'button[id^="skip-button"]',
     '.ytp-ad-skip-button-container button',
   ].join(', '),
+  /** The "You can skip to video in 5" countdown on an ad that can be skipped later. */
+  adSkipCountdown: '.ytp-preview-ad__text, .ytp-ad-preview-text-modern, .ytp-ad-preview-text',
   /**
    * Shuffle / repeat. YTM A/B-tests two player layouts: the classic player bar (buttons with
    * these classes, repeat state in its \`repeat-mode\` attribute) and a newer one where the two
@@ -34,6 +36,8 @@ export const SEL = {
    * keeps YTM's UI and the player in step. Its 0–100 position isn't linear in the player's volume.
    */
   volumeSlider: '.ytMusicMiniPlayerVolumePopup input[type=range], ytmusic-player-bar #volume-slider',
+  /** YouTube Music's Sign in button in the top bar, shown when signed out. */
+  signInButton: 'ytmusic-nav-bar a.sign-in-link, ytmusic-nav-bar .sign-in-link',
   /** Player-page tabs: Up next, Lyrics, Related… */
   playerPageTabs: 'ytmusic-player-page tp-yt-paper-tab',
 } as const

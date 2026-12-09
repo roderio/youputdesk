@@ -15,6 +15,10 @@ export const PRIVACY_TEXT = {
   /** The first-launch screen's one switch covers both lyrics services, so it names both. */
   lyricsFirstRun: { title: 'Online lyrics', hint: "Looks up lyrics on lrclib.net and unison.betterlyrics.org. They receive the song's title, artist and YouTube video ID, nothing about you." },
   unison: { title: 'Word-by-word lyrics (Unison)', hint: 'Looks up lyrics timed word by word on unison.betterlyrics.org, which receives the song’s YouTube video ID (nothing about you)' },
+  rooms: {
+    title: 'Listening rooms',
+    hint: "Listen together with friends. Song IDs and titles, the room's queue and the name you choose go through the YouputDesk rooms relay on Cloudflare, only while you're in a room. Nothing is kept after the room ends",
+  },
   updates: { title: 'Automatic updates', hint: 'Checks GitHub for new versions and installs them when you open the app. Recommended: updates carry security fixes' },
 }
 
@@ -27,9 +31,10 @@ export function Privacy() {
   const [discord, setDiscord] = useState(false)
   const [onlineLyrics, setLyrics] = useState(s.privacy.onlineLyrics)
   const [updateChecks, setUpdates] = useState(s.privacy.updateChecks)
+  const [rooms, setRooms] = useState(false)
   const done = () => {
     updateSettings('discord', { enabled: discord })
-    updateSettings('privacy', privacyChoices(onlineLyrics, updateChecks))
+    updateSettings('privacy', { ...privacyChoices(onlineLyrics, updateChecks), rooms })
     if (!getState().settings.onboarding.done) setState({ welcome: true })
   }
   return (
@@ -40,8 +45,8 @@ export function Privacy() {
           <div>
             <h2>Your privacy</h2>
             <p>
-              YouputDesk has no accounts, analytics or tracking, and no servers of its own. Your Google sign-in goes
-              only to Google and is stored encrypted on this PC. These optional features talk to other services:
+              YouputDesk has no accounts, analytics or tracking. Your Google sign-in goes only to Google and is stored
+              encrypted on this PC. These optional features talk to other services:
             </p>
           </div>
         </div>
@@ -51,6 +56,9 @@ export function Privacy() {
           </Row>
           <Row icon="lyrics" title={PRIVACY_TEXT.lyricsFirstRun.title} hint={PRIVACY_TEXT.lyricsFirstRun.hint}>
             <Switch checked={onlineLyrics} label={PRIVACY_TEXT.lyricsFirstRun.title} onChange={setLyrics} />
+          </Row>
+          <Row icon="people" title={PRIVACY_TEXT.rooms.title} hint={PRIVACY_TEXT.rooms.hint}>
+            <Switch checked={rooms} label={PRIVACY_TEXT.rooms.title} onChange={setRooms} />
           </Row>
           <Row icon="reset" title={PRIVACY_TEXT.updates.title} hint={PRIVACY_TEXT.updates.hint}>
             <Switch checked={updateChecks} label={PRIVACY_TEXT.updates.title} onChange={setUpdates} />

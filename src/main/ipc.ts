@@ -10,6 +10,7 @@ import { creditUrl } from '../shared/unison'
 import { resetMiniPosition, toggleMiniPlayer } from './mini'
 import { showTestNotification } from './notifications'
 import { currentPalette } from './palette'
+import { assumeSignedIn } from './room'
 import { parseState, player } from './player'
 import { shortcutStatus } from './shortcuts'
 import { store } from './store'
@@ -77,7 +78,7 @@ export function setupIpc(): void {
   ipcMain.handle(IPC.palette, (e) => (fromMain(e) ? currentPalette() : null))
   ipcMain.handle(IPC.shortcutStatus, (e) => (fromMain(e) ? shortcutStatus() : null))
   ipcMain.handle(IPC.discordStatus, (e) => (fromMain(e) ? discordStatus() : null))
-  ipcMain.handle(IPC.appInfo, (e) => (fromMain(e) ? { version: app.getVersion(), identity: store.get('auth.identity') } : null))
+  ipcMain.handle(IPC.appInfo, (e) => (fromMain(e) ? { version: app.getVersion(), identity: store.get('auth.identity'), assumeSignedIn: assumeSignedIn() } : null))
 
   // Every window (page overlay, mini player) sees settings changes immediately. Window-bounds
   // saves happen on every move/resize and the page doesn't care about them, so skip those.

@@ -111,6 +111,11 @@ describe('SilenceWatch', () => {
 })
 
 describe('shouldSkipSilence', () => {
+  it("never skips in a listening room: the room decides when a song ends, and YouTube Music's next song isn't the room's", () => {
+    expect(shouldSkipSilence({ position: 232, duration: 240, silentFor: 5, inRoom: true })).toBe(false)
+    expect(shouldSkipSilence({ position: 232, duration: 240, silentFor: 5, inRoom: false })).toBe(true)
+  })
+
   const base = { duration: 240, silentFor: 2 }
 
   it('skips a silent ending', () => {

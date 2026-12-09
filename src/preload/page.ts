@@ -217,3 +217,83 @@ export function clickRating(kind: 'like' | 'dislike'): boolean {
 }
 
 export const videoElement = (): HTMLVideoElement | null => document.querySelector<HTMLVideoElement>(SEL.video)
+
+/** Whether YouTube Music has a signed-in account, from its own config; null while that isn't known yet. */
+export function isSignedIn(): boolean | null {
+  try {
+    return inPage(() => {
+      const value = (window as unknown as { ytcfg?: { get?: (k: string) => unknown } }).ytcfg?.get?.('LOGGED_IN')
+      return typeof value === 'boolean' ? value : null
+    })
+  } catch {
+    return null
+  }
+}
+
+/** The video the player has, and YouTube's verdict on playing it ('OK', 'UNPLAYABLE', 'LOGIN_REQUIRED'…) once known. */
+export function playerVideo(): { videoId: string; playability: string | null } | null {
+  try {
+    return inPage(() => {
+      type YtPlayer = HTMLElement & Record<string, (...a: unknown[]) => any>
+      const p = document.getElementById('movie_player') as YtPlayer | null
+      if (!p || typeof p.getVideoData !== 'function') return null
+      const videoId = String(p.getVideoData()?.video_id ?? '')
+      if (!videoId) return null
+      const response = typeof p.getPlayerResponse === 'function' ? p.getPlayerResponse() : null
+      const status = response?.videoDetails?.videoId === videoId ? response?.playabilityStatus?.status : null
+      return { videoId, playability: typeof status === 'string' ? status : null }
+    })
+  } catch {
+    return null
+  }
+}
+
+/** How long YouTube Music gets to switch songs in place before the page is sent to the song instead. */
+const NAVIGATE_WAIT_MS = 3000
+
+/**
+ * Play `videoId`: navigate YouTube Music to it in place, the way clicking a song does, or load its watch page if
+ * that hasn't taken within 3 s. Returns false if YouTube Music's app element isn't there to navigate.
+ */
+export function loadVideo(videoId: string): boolean {
+  let sent = false
+  try {
+    sent = inPage((id: string) => {
+      const app = document.querySelector('ytmusic-app')
+      if (!app) return false
+      app.dispatchEvent(new CustomEvent('yt-navigate', { detail: { endpoint: { watchEndpoint: { videoId: id } } }, bubbles: true, composed: true }))
+      return true
+    }, videoId)
+  } catch {
+    sent = false
+  }
+  setTimeout(() => {
+    if (playerVideo()?.videoId !== videoId) location.assign(`/watch?v=${encodeURIComponent(videoId)}`)
+  }, sent ? NAVIGATE_WAIT_MS : 0)
+  return sent
+}
+
+/** The event our page-side hook fires when a media key (or Windows' media controls) drives YouTube Music. */
+export const MEDIA_ACTION_EVENT = 'youputdesk-media-action'
+
+/**
+ * Media keys reach YouTube Music through the page's Media Session handlers, never through our code. Wrap those
+ * handlers so each use is announced on the document (an event carrying only the action's name).
+ */
+export function hookMediaActions(): void {
+  try {
+    inPage((eventName: string) => {
+      const ms = navigator.mediaSession as MediaSession & { __youputdesk?: boolean }
+      if (!ms || ms.__youputdesk) return
+      ms.__youputdesk = true
+      const set = ms.setActionHandler.bind(ms)
+      ms.setActionHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) =>
+        set(action, handler && ((details: MediaSessionActionDetails) => {
+          document.dispatchEvent(new CustomEvent(eventName, { detail: action }))
+          return handler(details)
+        }))
+    }, MEDIA_ACTION_EVENT)
+  } catch {
+    // Without the hook, media keys still work; the room just can't tell them from YouTube Music's own moves.
+  }
+}

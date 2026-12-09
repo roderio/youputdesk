@@ -2,8 +2,10 @@
 import { Client } from '@xhayper/discord-rpc'
 import { DISCORD_CLIENT_ID } from '../shared/config'
 import { IPC, type DiscordStatus, type PlayerState } from '../shared/ipc'
+import { presenceButtons, presenceSong, presenceVisible } from '../shared/room/presence'
 import { broadcast } from './context'
 import { player } from './player'
+import { currentRoom, roomEvents } from './room'
 import { store } from './store'
 
 const RETRY_MS = 20_000
@@ -70,7 +72,7 @@ const trim = (s: string, fallback: string): string => {
 
 /** Discord rejects the whole activity if the image URL is over 300 characters, and YTM's cover URLs often are. */
 const MAX_IMAGE_URL = 300
-const coverImage = (s: PlayerState): string | undefined => {
+const coverImage = (s: Pick<PlayerState, 'artwork' | 'videoId'>): string | undefined => {
   if (s.artwork && s.artwork.length <= MAX_IMAGE_URL) return s.artwork
   return /^[\w-]{1,32}$/.test(s.videoId) ? `https://i.ytimg.com/vi/${s.videoId}/hqdefault.jpg` : undefined
 }
@@ -79,8 +81,16 @@ async function update(): Promise<void> {
   const s: PlayerState | null = player.state
   const user = client?.user
   if (!connected || !user) return
-  const show = s && s.videoId && !s.ad && (s.playing || store.get('discord.showWhenPaused'))
-  const key = show ? `${s.videoId}|${s.playing}|${Math.round(s.position / 5)}` : 'clear'
+  const view = currentRoom()?.view ?? null
+  const room = view ? { roomId: view.id, mode: view.mode } : null
+  const song = presenceSong(s, view ? { item: view.playback.item } : null)
+  const show =
+    song && presenceVisible({ playing: song.playing, ad: false, showWhenPaused: store.get('discord.showWhenPaused'), inRoom: !!room })
+  // During a room's ad the song stands still, so it reads as waiting rather than paused.
+  const waiting = !!song?.waiting
+  const key = show
+    ? `${song.videoId}|${song.playing}|${Math.round(song.position / 5)}|${waiting}|${room ? `${room.roomId}|${room.mode}` : ''}`
+    : 'clear'
   if (key === lastKey) return
   lastKey = key
   try {
@@ -89,16 +99,17 @@ async function update(): Promise<void> {
       return
     }
     const now = Date.now()
+    const status = waiting ? `Waiting for an ad · ${song.artist}` : song.playing ? song.artist : `Paused · ${song.artist}`
     await user.setActivity({
       type: LISTENING,
-      details: trim(s.title, 'Unknown song'),
-      state: trim(s.playing ? s.artist : `Paused · ${s.artist}`, 'Unknown artist'),
-      largeImageKey: coverImage(s),
-      largeImageText: trim(s.playing ? s.album || s.title : `Paused · ${s.title}`, 'YouTube Music'),
-      ...(s.playing && s.duration
-        ? { startTimestamp: now - s.position * 1000, endTimestamp: now + (s.duration - s.position) * 1000 }
+      details: trim(song.title, 'Unknown song'),
+      state: trim(status, 'Unknown artist'),
+      largeImageKey: coverImage(song),
+      largeImageText: trim(song.playing ? song.album || song.title : `Paused · ${song.title}`, 'YouTube Music'),
+      ...(song.playing && song.duration
+        ? { startTimestamp: now - song.position * 1000, endTimestamp: now + (song.duration - song.position) * 1000 }
         : {}),
-      buttons: [{ label: 'Listen on YouTube Music', url: `https://music.youtube.com/watch?v=${s.videoId}` }],
+      buttons: presenceButtons(room, song.videoId),
     })
   } catch (err) {
     console.warn('[YouputDesk] Discord status update failed:', err instanceof Error ? err.message : err)
@@ -115,6 +126,9 @@ export function setupDiscord(): void {
   player.on('track', scheduleUpdate)
   player.on('playback', scheduleUpdate)
   player.on('ad', scheduleUpdate)
+  // Room changes: joining, leaving, the join mode, and the room's song (shown during ads).
+  roomEvents.on('view', scheduleUpdate)
+  roomEvents.on('left', scheduleUpdate)
   // Catch seeks: the timestamp key above changes when position jumps.
   let lastPos = 0
   player.on('state', (s) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { matchPreset, PRESETS } from '../src/shared/eq'
-import { allows, DEFAULT_SETTINGS, needsUnisonQuestion, privacyChoices, withDefaults, type Settings } from '../src/shared/settings'
+import { allows, DEFAULT_SETTINGS, needsUnisonQuestion, PAGE_WRITABLE, privacyChoices, withDefaults, type Settings } from '../src/shared/settings'
 import { defaultCloseToTray } from '../src/shared/platform'
 
 describe('withDefaults', () => {
@@ -95,5 +95,20 @@ describe('privacyChoices', () => {
   })
   it('leaves Unison unasked when lyrics stay off, so turning them on later asks', () => {
     expect(privacyChoices(false, false)).toEqual({ consented: true, onlineLyrics: false, updateChecks: false })
+  })
+})
+
+describe('Listening Rooms settings', () => {
+  it('keeps rooms off, also for people upgrading, until they turn them on', () => {
+    expect(DEFAULT_SETTINGS.privacy.rooms).toBe(false)
+    expect(withDefaults(DEFAULT_SETTINGS, { privacy: { consented: true } }).privacy.rooms).toBe(false)
+    expect(allows(withDefaults(DEFAULT_SETTINGS, { privacy: { consented: true, rooms: true } }), 'rooms')).toBe(true)
+    expect(allows(withDefaults(DEFAULT_SETTINGS, { privacy: { consented: false, rooms: true } }), 'rooms')).toBe(false)
+  })
+  it('lets the page set your display name, but never the client ID', () => {
+    expect(PAGE_WRITABLE).toContain('room')
+    expect(PAGE_WRITABLE).not.toContain('roomClient')
+    expect(DEFAULT_SETTINGS.room.name).toBe('')
+    expect(DEFAULT_SETTINGS.roomClient.id).toBe('')
   })
 })

@@ -86,7 +86,13 @@ export type Settings = {
     unison: boolean
     /** The user has answered the question about Unison (or chose it on the privacy screen), so don't ask again. */
     unisonAsked: boolean
+    /** Listening Rooms (sends song IDs, titles, the room's queue and your display name to the YouputDesk relay). */
+    rooms: boolean
   }
+  /** Listening Rooms: how you appear to others. */
+  room: { name: string }
+  /** The random ID the room relay knows this app by. Main only; made on first use. */
+  roomClient: { id: string }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -105,14 +111,16 @@ export const DEFAULT_SETTINGS: Settings = {
   mini: { pinned: false },
   onboarding: { done: false, notesSeen: '' },
   playback: { volume: null, smoothTransitions: true, fadeSeconds: 3, fadeInSeconds: 1, skipSilence: true },
-  privacy: { consented: false, onlineLyrics: true, updateChecks: true, unison: false, unisonAsked: false },
+  privacy: { consented: false, onlineLyrics: true, updateChecks: true, unison: false, unisonAsked: false, rooms: false },
+  room: { name: '' },
+  roomClient: { id: '' },
 }
 
 /** Settings the page overlay may change. Window, mini player and auth state stay main-process only. */
-export const PAGE_WRITABLE = ['eq', 'theme', 'ui', 'shortcuts', 'notifications', 'discord', 'tray', 'lyrics', 'accessibility', 'onboarding', 'playback', 'privacy'] as const
+export const PAGE_WRITABLE = ['eq', 'theme', 'ui', 'shortcuts', 'notifications', 'discord', 'tray', 'lyrics', 'accessibility', 'onboarding', 'playback', 'privacy', 'room'] as const
 
 /** True once the user has agreed to a feature that talks to a third party. */
-export const allows = (s: Settings, feature: 'onlineLyrics' | 'updateChecks' | 'unison'): boolean =>
+export const allows = (s: Settings, feature: 'onlineLyrics' | 'updateChecks' | 'unison' | 'rooms'): boolean =>
   s.privacy.consented && s.privacy[feature] && (feature !== 'unison' || s.privacy.onlineLyrics)
 
 /** Unison is a part of online lyrics the user agreed to before it existed: ask about it once, while lyrics are on. */

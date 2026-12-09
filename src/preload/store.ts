@@ -5,13 +5,16 @@ import { IPC, type AdState, type DiscordStatus, type PlayerState } from '../shar
 import type { PageWritableKey, Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
 import type { Palette, Theme } from '../shared/themes'
+import type { RoomUi } from './room'
 
-export type Panel = 'eq' | 'lyrics' | 'themes' | 'shortcuts' | 'settings'
+export type Panel = 'eq' | 'lyrics' | 'room' | 'themes' | 'shortcuts' | 'settings'
 
 export interface Toast {
   id: number
   text: string
   icon?: string
+  /** A button on the toast, e.g. "Add". A toast with one stays up long enough to press it. */
+  action?: { label: string; run: () => void }
 }
 
 export interface UiState {
@@ -33,6 +36,10 @@ export interface UiState {
   /** A shortcut field is capturing keys, so in-app shortcuts must not fire. */
   recording: boolean
   version: string
+  /** Listening Rooms. */
+  room: RoomUi
+  /** YouTube Music has a signed-in account; null until known. */
+  signedIn: boolean | null
 }
 
 let state: UiState
@@ -86,10 +93,12 @@ export function receiveSettings(incoming: Settings): void {
 }
 
 let toastId = 0
-export function toast(text: string, icon?: string): void {
-  const t = { id: ++toastId, text, icon }
+export const dismissToast = (id: number): void => setState({ toasts: state.toasts.filter((x) => x.id !== id) })
+
+export function toast(text: string, icon?: string, action?: Toast['action']): void {
+  const t: Toast = { id: ++toastId, text, icon, action }
   setState({ toasts: [...state.toasts.slice(-2), t] })
-  setTimeout(() => setState({ toasts: state.toasts.filter((x) => x.id !== t.id) }), 2200)
+  setTimeout(() => dismissToast(t.id), action ? 8000 : 2200)
 }
 
 export function openPanel(panel: Panel | null): void {

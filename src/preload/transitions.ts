@@ -6,6 +6,7 @@
 import { isAutoAdvance, SilenceWatch, shouldSkipSilence, transitionGain } from '../shared/transitions'
 import { audio } from './audio'
 import { playerCommand, readToggles } from './page'
+import { inRoom } from './room'
 import { getState } from './store'
 
 const TICK_MS = 100
@@ -69,7 +70,7 @@ export function setupTransitions(): void {
     }
     // The player's volume is applied before our meter: take it back out, so turning it down isn't silence.
     watch.update(engine.level() - 20 * Math.log10(video.volume), now / 1000)
-    if (!shouldSkipSilence({ position, duration, silentFor: watch.silentFor(now / 1000) })) return
+    if (!shouldSkipSilence({ position, duration, silentFor: watch.silentFor(now / 1000), inRoom: inRoom() })) return
 
     skipped = true
     // It's silent already; staying silent until the next song starts keeps that song from starting at full volume.

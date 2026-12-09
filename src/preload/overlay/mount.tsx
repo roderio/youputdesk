@@ -8,7 +8,7 @@ import { SEL } from '../../shared/selectors'
 import { registerClickThrough } from '../ads'
 import { getState, setState, subscribe, useUi } from '../store'
 import { accentOf } from '../theme'
-import { AdBanner, Announcer, Toasts } from './Ambient'
+import { AdBanner, Announcer, RoomWaitBanner, Toasts } from './Ambient'
 import { EqPanel } from './EqPanel'
 import { Icon } from './icons'
 import { FullLyrics, LyricsPanel } from './Lyrics'
@@ -16,6 +16,7 @@ import { CheatSheet, Privacy, Welcome, WhatsNew } from './Modals'
 import { SettingsPanel } from './SettingsPanel'
 import { ShortcutsPanel } from './ShortcutsPanel'
 import { ThemesPanel } from './ThemesPanel'
+import { RoomPanel } from './RoomPanel'
 import { PANELS, Toolbar } from './Toolbar'
 import { STYLES } from './styles'
 
@@ -41,6 +42,7 @@ function Drawer() {
       <div class="drawer-content">
         {shown === 'eq' && <EqPanel />}
         {shown === 'lyrics' && <LyricsPanel />}
+        {shown === 'room' && <RoomPanel />}
         {shown === 'themes' && <ThemesPanel />}
         {shown === 'shortcuts' && <ShortcutsPanel />}
         {shown === 'settings' && <SettingsPanel />}
@@ -59,6 +61,7 @@ function Overlay() {
   return (
     <>
       <AdBanner />
+      <RoomWaitBanner />
       <Drawer />
       {fullLyrics && <FullLyrics />}
       {cheatSheet && <CheatSheet />}

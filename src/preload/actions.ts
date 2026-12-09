@@ -4,6 +4,7 @@ import { IPC } from '../shared/ipc'
 import type { ActionId } from '../shared/shortcuts'
 import { skipAd } from './ads'
 import { changeVolume, clickRating, clickToggle, playerCommand, readPlayer, readToggles } from './page'
+import { roomGate } from './room-controls'
 import { getState, openPanel, setState, toast, updateSettings } from './store'
 
 export type Command = ActionId | 'seekTo'
@@ -14,23 +15,24 @@ const SEEK_STEP = 10
 export function runAction(id: Command, arg?: number): void {
   const s = getState()
   switch (id) {
+    // In a listening room these go through the room's rules first (who can control); outside one, roomGate says no.
     case 'playPause':
-      playerCommand('playPause')
+      if (!roomGate('playPause')) playerCommand('playPause')
       break
     case 'next':
-      playerCommand('next')
+      if (!roomGate('next')) playerCommand('next')
       break
     case 'previous':
-      playerCommand('previous')
+      if (!roomGate('previous')) playerCommand('previous')
       break
     case 'seekForward':
-      playerCommand('seekBy', SEEK_STEP)
+      if (!roomGate('seekBy', SEEK_STEP)) playerCommand('seekBy', SEEK_STEP)
       break
     case 'seekBack':
-      playerCommand('seekBy', -SEEK_STEP)
+      if (!roomGate('seekBy', -SEEK_STEP)) playerCommand('seekBy', -SEEK_STEP)
       break
     case 'seekTo':
-      if (typeof arg === 'number') playerCommand('seekTo', arg)
+      if (typeof arg === 'number' && !roomGate('seekTo', arg)) playerCommand('seekTo', arg)
       break
     case 'volumeUp':
     case 'volumeDown': {
@@ -86,6 +88,9 @@ export function runAction(id: Command, arg?: number): void {
       break
     case 'openShortcuts':
       openPanel('shortcuts')
+      break
+    case 'openRoom':
+      openPanel('room')
       break
     case 'openSettings':
       openPanel('settings')
