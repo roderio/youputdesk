@@ -7,6 +7,7 @@ import { can } from '../shared/room/members'
 import { gate, type GateCmd, type GateCtx } from '../shared/room/gate'
 import { SEL } from '../shared/selectors'
 import { positionAt } from '../shared/room/playback'
+import { CLICK_MENUS } from './room-click'
 import { barToggle, clickTarget, hookMediaActions, MEDIA_ACTION_EVENT, playerCommand } from './page'
 import { inRoom, openSongPrompt, sendRoom, serverNow, setAway } from './room'
 import { getState, subscribe, toast } from './store'
@@ -155,7 +156,8 @@ export function setupRoomControls(): void {
         return
       }
     }
-    if (within(e, SONG_STARTERS)) songClickAt = Date.now()
+    // Menu items too: Start radio and Shuffle play go ahead, and the song they start is caught as the click's.
+    if (within(e, SONG_STARTERS) || within(e, CLICK_MENUS)) songClickAt = Date.now()
     if (!ctx.inRoom || !ctx.hasSong) return
     // A control the gate leaves to you goes ahead as usual (stopped only when the room took it).
     const toggle = barToggle(e.composedPath())
