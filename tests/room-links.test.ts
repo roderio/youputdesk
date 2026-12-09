@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findLinkInArgv, inviteUrl, parseAppLink } from '../src/shared/room/links'
+import { findLinkInArgv, inviteUrl, linkHandlerPath, parseAppLink } from '../src/shared/room/links'
 
 const ID = 'AbCdEfGhIjKlMnOpQr_-Uv'
 
@@ -64,5 +64,23 @@ describe('findLinkInArgv', () => {
   it('is null when no link was passed', () => {
     expect(findLinkInArgv(['YouputDesk.exe'])).toBeNull()
     expect(findLinkInArgv(['electron.exe', '.', '--inspect=9229'])).toBeNull()
+  })
+})
+
+describe('linkHandlerPath', () => {
+  const installed = 'C:\Users\a\AppData\Local\Programs\YouputDesk\YouputDesk.exe'
+  const unpacked = 'C:\Users\a\AppData\Local\Temp\2abc\app\YouputDesk.exe'
+  const portable = 'D:\Apps\YouputDesk-0.6.0-portable-x64.exe'
+
+  it('registers the running exe for an installed copy', () => {
+    expect(linkHandlerPath(installed, undefined)).toBe(installed)
+  })
+
+  it('registers the portable exe itself, not the temporary copy it unpacks and runs', () => {
+    expect(linkHandlerPath(unpacked, portable)).toBe(portable)
+  })
+
+  it('ignores an empty portable path', () => {
+    expect(linkHandlerPath(installed, '')).toBe(installed)
   })
 })

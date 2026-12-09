@@ -3,7 +3,7 @@
  * on the command line, to a fresh launch or (through the single-instance lock) to the copy already running.
  */
 import { app } from 'electron'
-import { APP_SCHEME, findLinkInArgv, parseAppLink } from '../shared/room/links'
+import { APP_SCHEME, findLinkInArgv, linkHandlerPath, parseAppLink } from '../shared/room/links'
 import { showMainWindow } from './context'
 import { openInvite } from './room'
 import { isSplashOpen } from './splash'
@@ -26,7 +26,9 @@ export function handleSecondInstance(argv: string[]): boolean {
 /** Register the scheme and take the link this launch came with. Call once the main window exists. */
 export function setupLinks(): void {
   // Development runs are electron.exe plus a path; registering that would point the OS at a dev build.
-  if (app.isPackaged) app.setAsDefaultProtocolClient(APP_SCHEME)
+  if (app.isPackaged) {
+    app.setAsDefaultProtocolClient(APP_SCHEME, linkHandlerPath(process.execPath, process.env.PORTABLE_EXECUTABLE_FILE))
+  }
   // The window shows itself as this launch finishes loading; the page picks the invite up then.
   const linked = linkedRoom(process.argv)
   if (linked) openInvite(linked.roomId, linked.key)
