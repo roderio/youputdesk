@@ -1,9 +1,13 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { can } from '../../shared/room/members'
 import { ACTION_IDS, ACTIONS } from '../../shared/shortcuts'
 import { privacyChoices } from '../../shared/settings'
 import { notesHistory, RELEASE_NOTES, type ReleaseNote } from '../../shared/whats-new'
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
+import { playTarget, type SongTarget } from '../page'
+import { openSongPrompt, setAway } from '../room'
+import { addTarget, playForEveryone } from '../room-adding'
 import { getState, openPanel, setState, updateSettings, useUi, type Panel } from '../store'
 import { Icon, type IconName } from './icons'
 import { Button, IconButton, Keys, Row, Section, Switch } from './ui'
@@ -212,6 +216,69 @@ export function CheatSheet() {
         <div class="modal-foot">
           <span class="hint"><Icon name="globe" size={14} /> = works even when YouputDesk is in the background</span>
           <Button icon="edit" onClick={() => { close(); openPanel('shortcuts') }}>Edit shortcuts</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Asked when a click in a room would start a different song: play it for everyone (with control), add it to the room's
+ * queue, or listen on your own. Escape (see keys.ts) or a click outside cancels. Focus starts on the first choice, stays
+ * in the prompt, and goes back where it was afterwards.
+ */
+export function SongPrompt({ target }: { target: SongTarget }) {
+  const control = useUi((s) => !!s.room.view && !!s.room.you && can(s.room.view, s.room.you, 'control'))
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const before = document.activeElement
+    box.current?.querySelector('button')?.focus()
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [])
+  const close = () => openSongPrompt(null)
+  const choose = (run: () => void) => () => {
+    close()
+    run()
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    // Keys pressed in the prompt are the prompt's: YouTube Music's own hotkeys (space plays, arrows seek) stay out.
+    e.stopPropagation()
+    const el = box.current
+    if (e.key !== 'Tab' || !el) return
+    const buttons = [...el.querySelectorAll('button')]
+    const at = buttons.indexOf((el.getRootNode() as ShadowRoot).activeElement as HTMLButtonElement)
+    const next = (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
+    buttons[next]?.focus()
+    e.preventDefault()
+  }
+  return (
+    <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div class="modal song-prompt" role="dialog" aria-modal="true" aria-labelledby="song-prompt-title" ref={box} onKeyDown={onKeyDown}>
+        <h2 id="song-prompt-title">You're in a listening room</h2>
+        <div class="song-prompt-choices">
+          {control && (
+            <button type="button" class="btn primary" onClick={choose(() => void playForEveryone(target))}>
+              <Icon name="people" size={18} />
+              <span>Play for everyone</span>
+            </button>
+          )}
+          <button type="button" class="btn" onClick={choose(() => addTarget(target))}>
+            <Icon name="add" size={18} />
+            <span>Add to the room's queue</span>
+          </button>
+          <button type="button" class="btn" onClick={choose(() => {
+            setAway('own')
+            playTarget(target)
+          })}>
+            <Icon name="play" size={18} />
+            <span>Listen on my own</span>
+          </button>
+          <button type="button" class="btn" onClick={close}>
+            <Icon name="close" size={18} />
+            <span>Cancel</span>
+          </button>
         </div>
       </div>
     </div>

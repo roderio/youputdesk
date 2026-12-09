@@ -235,6 +235,17 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .room-song .song-text { flex: 1; min-width: 0; }
 .room-song .song-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .room-song.now { background: color-mix(in srgb, var(--accent) 14%, var(--raise)); }
+.room-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.room-controls .btn:disabled { opacity: 0.5; cursor: default; }
+.btn[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 30%, var(--raise-2)); outline: 1px solid var(--accent); }
+.room-add { margin-top: 8px; }
+.room-add > .hint { display: block; margin-top: 8px; }
+/* Opens in place under the button, so it's never cut off at the bottom of the panel. */
+.room-add .room-menu { position: static; margin-top: 6px; max-width: 320px; box-shadow: none; }
+.room-add .room-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.room-add .room-menu button:disabled { opacity: 0.5; cursor: default; background: none; }
+.room-check { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-top: 2px; border-top: 1px solid var(--line); cursor: pointer; }
+.room-check input { accent-color: var(--accent); margin: 0; }
 .lyrics-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--muted); padding: 48px 12px; }
 .lyrics-skeleton { display: flex; flex-direction: column; gap: 14px; padding: 24px 4px; }
 .lyrics-skeleton span { height: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--raise) 0%, var(--raise-2) 50%, var(--raise) 100%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
@@ -311,6 +322,10 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; flex-wrap: wrap; }
 .hint { color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .modal.privacy { width: min(600px, 100%); }
+.modal.song-prompt { width: min(360px, 100%); padding: 22px; }
+.song-prompt h2 { font-size: 18px; margin-bottom: 14px; }
+.song-prompt-choices { display: flex; flex-direction: column; gap: 8px; }
+.song-prompt-choices .btn { justify-content: flex-start; padding: 10px 16px; font-size: 14px; }
 .welcome-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 22px; }
 .welcome-head p { color: var(--muted); margin-top: 4px; }
 .welcome-badge { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; flex: none; color: #0b0b0b; background: linear-gradient(135deg, var(--accent), #7c4dff); }
@@ -359,17 +374,23 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .ad-banner.ready { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .ad-skip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent); color: #0b0b0b; font-weight: 600; padding: 6px 12px; border-radius: 999px; transition: transform 120ms; }
 .ad-skip:hover { transform: scale(1.04); }
-.room-away { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; margin-bottom: 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 13px; }
-.room-away > .icon { color: var(--accent); }
-.room-away .spacer { flex: 1; }
-.room-away .btn { white-space: nowrap; flex: none; }
-.room-wait {
-  position: absolute; top: 74px; left: 50%; transform: translateX(-50%); pointer-events: auto;
-  display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 22px; max-width: min(640px, 92vw);
+.room-bars {
+  position: absolute; top: 74px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(640px, 92vw);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.room-bars.below { top: 128px; }
+.room-away {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 14px; border-radius: 999px;
   background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.45);
   animation: drop-in 320ms var(--ease); font-size: 13.5px;
 }
-.room-wait.below { top: 128px; }
+.room-away > .icon { color: var(--accent); flex: none; }
+.room-away .link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.room-wait {
+  pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 22px; max-width: 100%;
+  background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  animation: drop-in 320ms var(--ease); font-size: 13.5px;
+}
 .room-wait-line { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .room-wait-line > .icon { color: var(--accent); flex: none; }
 .room-wait-text { flex: 1; font-variant-numeric: tabular-nums; }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { join, newRoom, setMode } from '../src/shared/room/members'
 import { adStart, loaded, playNow, seek } from '../src/shared/room/playback'
 import { viewFor } from '../src/shared/room/protocol'
-import { pageStartBegins, syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
+import { pageStartBegins, startedOwn, syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
 import type { Result, Room } from '../src/shared/room/types'
 
 const T = 1_000_000
@@ -29,7 +29,7 @@ function playingAt(position: number): Room {
 }
 
 const view = (r: Room) => viewFor(r, 's')
-const opts = (o: Partial<SyncOpts> = {}): SyncOpts => ({ personalPause: false, sittingOut: false, reported: { loaded: 1, ended: 0 }, ...o })
+const opts = (o: Partial<SyncOpts> = {}): SyncOpts => ({ away: null, sittingOut: false, reported: { loaded: 1, ended: 0 }, ...o })
 const local = (position: number, o: Partial<SyncLocal> = {}): SyncLocal => ({ videoId: VID, position, playing: true, ad: false, ...o })
 
 describe('syncStep', () => {
@@ -70,7 +70,7 @@ describe('syncStep', () => {
   it('does nothing during your own ad or a personal pause', () => {
     const v = view(playingAt(60))
     expect(syncStep(local(5, { ad: true, videoId: 'adxxxxxxxxx' }), v, T, opts())).toEqual({ do: 'none' })
-    expect(syncStep(local(10, { playing: false }), v, T, opts({ personalPause: true }))).toEqual({ do: 'none' })
+    expect(syncStep(local(10, { playing: false }), v, T, opts({ away: 'paused' }))).toEqual({ do: 'none' })
     expect(syncStep(local(10, { videoId: 'otherxxxxxx' }), v, T, opts({ sittingOut: true }))).toEqual({ do: 'none' })
   })
 
@@ -90,16 +90,26 @@ describe('syncStep', () => {
     const end = view(playingAt(199.6))
     const reported = { loaded: 1, ended: 0 }
     expect(syncStep(null, end, T, opts({ sittingOut: true, reported }))).toEqual({ do: 'report', message: 'ended' })
-    expect(syncStep(local(50, { playing: false }), end, T, opts({ personalPause: true, reported }))).toEqual({ do: 'report', message: 'ended' })
+    expect(syncStep(local(50, { playing: false }), end, T, opts({ away: 'paused', reported }))).toEqual({ do: 'report', message: 'ended' })
     expect(syncStep(null, end, T, opts({ sittingOut: true, reported: { loaded: 1, ended: 1 } }))).toEqual({ do: 'none' })
   })
 
   it("doesn't hold up a new song for someone on a personal pause", () => {
     // They're away: say "loaded" so the room doesn't wait the full load hold for them on every song.
     const r = started()
-    const away = opts({ personalPause: true, reported: { loaded: 0, ended: 0 } })
+    const away = opts({ away: 'paused', reported: { loaded: 0, ended: 0 } })
     expect(syncStep(local(80, { playing: false, videoId: 'otherxxxxxx' }), view(r), T, away)).toEqual({ do: 'report', message: 'loaded' })
-    expect(syncStep(local(80, { playing: false }), view(r), T, opts({ personalPause: true, reported: { loaded: 1, ended: 0 } }))).toEqual({ do: 'none' })
+    expect(syncStep(local(80, { playing: false }), view(r), T, opts({ away: 'paused', reported: { loaded: 1, ended: 0 } }))).toEqual({ do: 'none' })
+  })
+
+  it('away hands off the player but reports the end', () => {
+    // Listening on your own: whatever your player does is yours, but the room still hears when its song is over.
+    const mid = view(playingAt(60))
+    const other = local(30, { videoId: 'otherxxxxxx' })
+    expect(syncStep(other, mid, T, opts({ away: 'own' }))).toEqual({ do: 'none' })
+    expect(syncStep(local(10, { playing: false }), mid, T, opts({ away: 'own' }))).toEqual({ do: 'none' })
+    expect(syncStep(other, view(playingAt(199.6)), T, opts({ away: 'own' }))).toEqual({ do: 'report', message: 'ended' })
+    expect(syncStep(other, view(started()), T, opts({ away: 'own', reported: { loaded: 0, ended: 0 } }))).toEqual({ do: 'report', message: 'loaded' })
   })
 
   it('does nothing in a silent room', () => {
@@ -137,5 +147,27 @@ describe('pageStartBegins', () => {
 
   it('ignores a click that left the room song playing', () => {
     expect(pageStartBegins({ ...base, playerVideo: VID })).toBe(false)
+  })
+})
+
+describe('startedOwn', () => {
+  const base = { away: 'paused' as const, prevVideo: VID, nowVideo: 'other-vid-1', roomVideo: VID }
+
+  it('is true when you paused on your own and the player moved to another song', () => {
+    expect(startedOwn(base)).toBe(true)
+  })
+
+  it('is false while the player stays where it was, even when the room has moved on', () => {
+    expect(startedOwn({ ...base, nowVideo: VID, roomVideo: 'next-vid-xx' })).toBe(false)
+  })
+
+  it('is false when the player lands on the room song, or has nothing yet', () => {
+    expect(startedOwn({ ...base, prevVideo: 'other-vid-1', nowVideo: VID })).toBe(false)
+    expect(startedOwn({ ...base, nowVideo: null })).toBe(false)
+  })
+
+  it('is false unless you paused on your own', () => {
+    expect(startedOwn({ ...base, away: null })).toBe(false)
+    expect(startedOwn({ ...base, away: 'own' })).toBe(false)
   })
 })

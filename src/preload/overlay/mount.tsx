@@ -8,16 +8,17 @@ import { SEL } from '../../shared/selectors'
 import { registerClickThrough } from '../ads'
 import { getState, setState, subscribe, useUi } from '../store'
 import { accentOf } from '../theme'
-import { AdBanner, Announcer, RoomWaitBanner, Toasts } from './Ambient'
+import { AdBanner, Announcer, RoomBars, Toasts } from './Ambient'
 import { EqPanel } from './EqPanel'
 import { Icon } from './icons'
 import { FullLyrics, LyricsPanel } from './Lyrics'
-import { CheatSheet, Privacy, Welcome, WhatsNew } from './Modals'
+import { CheatSheet, Privacy, SongPrompt, Welcome, WhatsNew } from './Modals'
 import { SettingsPanel } from './SettingsPanel'
 import { ShortcutsPanel } from './ShortcutsPanel'
 import { ThemesPanel } from './ThemesPanel'
 import { RoomPanel } from './RoomPanel'
 import { PANELS, Toolbar } from './Toolbar'
+import { keepTypingInside } from './typing'
 import { STYLES } from './styles'
 
 function Drawer() {
@@ -58,11 +59,13 @@ function Overlay() {
   const welcome = useUi((s) => s.welcome)
   const whatsNew = useUi((s) => s.whatsNew)
   const consented = useUi((s) => s.settings.privacy.consented)
+  const songPrompt = useUi((s) => s.room.songPrompt)
   return (
     <>
       <AdBanner />
-      <RoomWaitBanner />
+      <RoomBars />
       <Drawer />
+      {songPrompt && <SongPrompt target={songPrompt} />}
       {fullLyrics && <FullLyrics />}
       {cheatSheet && <CheatSheet />}
       {consented ? welcome && <Welcome /> : <Privacy />}
@@ -90,6 +93,7 @@ function makeRoot(tag: string, hostStyle: string): ShadowRoot {
   host.setAttribute('style', hostStyle)
   const shadow = host.attachShadow({ mode: 'closed' })
   shadowRoots.push(shadow)
+  keepTypingInside(shadow)
   const sheet = new CSSStyleSheet()
   sheet.replaceSync(STYLES)
   shadow.adoptedStyleSheets = [sheet]

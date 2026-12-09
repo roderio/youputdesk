@@ -6,14 +6,16 @@
  * Music's own keyboard shortcuts, clicking a song on the page) and runs those through the room's rules too.
  */
 import type { PlayerState } from '../shared/ipc'
-import type { NewItem, RoomView } from '../shared/room/protocol'
+import type { RoomView } from '../shared/room/protocol'
+import type { NewItem } from '../shared/room/types'
 import { positionAt } from '../shared/room/playback'
-import { pageStartBegins, syncStep, type SyncLocal } from '../shared/room/sync'
+import { pageStartBegins, startedOwn, syncStep, type SyncLocal } from '../shared/room/sync'
+import { fillerId } from '../shared/room/ui'
 import { adReport, adSkipState, type AdNow, type AdReported } from '../shared/room/wait'
 import { readAdInfo } from './ads'
 import { loadVideo, playerCommand, playerVideo, readPlayer } from './page'
 import { clearSongClick, gateCtx, lastSongClick, markOwn, ownRecently, personActedRecently, roomGate } from './room-controls'
-import { inRoom, sendRoom, serverNow } from './room'
+import { inRoom, openSongPrompt, sendRoom, serverNow, setAway, setOutOfSync } from './room'
 import { getState, subscribe, toast } from './store'
 
 /** After this long without the room's song in the player, this person sits the song out. */
@@ -48,8 +50,6 @@ interface Memory {
   last: (SyncLocal & { at: number; duration: number; seq: number }) | null
   /** A song the person started from the page, while it loads. */
   pageStart: { at: number } | null
-  /** A song this person just played for the room, until the room's view has it. */
-  sentPlayNow: { videoId: string; at: number } | null
   /** When this player last showed an ad. */
   adSeenAt: number
 }
@@ -70,11 +70,15 @@ const toLocal = (p: PlayerState | null): SyncLocal | null =>
 const itemOf = (p: PlayerState): NewItem | null =>
   p.title && Number.isFinite(p.duration) && p.duration > 0 ? { videoId: p.videoId, title: p.title, artist: p.artist, duration: p.duration } : null
 
-/** The host keeps a silent room going with whatever YouTube Music plays next. */
+/**
+ * One app keeps a silent room going with whatever YouTube Music plays next: the host's, or if they're on their own or
+ * gone, the longest-present member's who follows the room (fillerId).
+ */
 function keepGoing(m: Memory, player: PlayerState | null): void {
   const { view, you } = getState().room
   if (!view || view.playback.item !== null) return
-  if (view.members.find((x) => x.id === you)?.role !== 'host') return
+  // `away` too: the room's view may not show this person on their own yet.
+  if (!you || getState().room.away || fillerId(view) !== you) return
   const seq = view.playback.seq
   if (m.silentFrom?.seq !== seq) {
     m.silentFrom = { seq, videoId: player?.videoId ?? null }
@@ -84,15 +88,16 @@ function keepGoing(m: Memory, player: PlayerState | null): void {
   const item = itemOf(player)
   if (!item) return
   m.silentFrom = { seq, videoId: player.videoId }
-  sendRoom({ t: 'playNow', item })
+  // Anyone may add, and an add to a silent room starts it: so this works for a filler without control too.
+  sendRoom({ t: 'add', item })
 }
 
 /** Tells the room about this player's ad: when it starts, every few seconds while it runs, and when it ends. */
 function reportAd(m: Memory, view: RoomView, adInfo: AdNow | null, ownSong: boolean): void {
-  const { you, personalPause } = getState().room
-  // Someone on a personal pause isn't listening, and an ad before a song they started themselves isn't the room's:
-  // the room doesn't wait for either.
-  const ad = personalPause || ownSong ? null : adInfo
+  const { you, away } = getState().room
+  // Someone away isn't on the room's song, and an ad before a song they started themselves isn't the room's: the room
+  // doesn't wait for either.
+  const ad = away || ownSong ? null : adInfo
   const relayHasAd = !!view.members.find((x) => x.id === you)?.ad
   const now = Date.now()
   const report = adReport(ad, relayHasAd, m.ad, now)
@@ -118,21 +123,25 @@ function checkCantPlay(m: Memory, seq: number, videoId: string): boolean {
   if (!refused && Date.now() - l.at < CANT_PLAY_MS) return false
   m.loading = null
   m.sittingOut = seq
+  setOutOfSync(true)
   sendRoom({ t: 'cantPlay', seq })
   toast(CANT_PLAY_TEXT, 'info')
   return true
 }
 
 /**
- * A song the person started by clicking it on the page. With control it plays for the room; without, the room's song
- * comes back and they're offered to add theirs. True while it's still loading, so the sync leaves the player alone.
+ * A song the person started on the page that got past the prompt (a way of starting songs the app doesn't watch): the
+ * room's song comes back, and the same prompt opens for theirs. True while it's still loading, so the sync leaves the
+ * player alone.
  */
 function pageStart(m: Memory, player: PlayerState | null, view: RoomView, adNow: boolean): boolean {
   const roomVideo = view.playback.item?.videoId
   const now = Date.now()
-  if (m.sentPlayNow) {
-    if (roomVideo === m.sentPlayNow.videoId || now - m.sentPlayNow.at > PAGE_START_MS) m.sentPlayNow = null
-    else return true
+  // On your own, whatever you start is yours.
+  if (getState().room.away) {
+    m.pageStart = null
+    clearSongClick()
+    return false
   }
   if (!roomVideo || ownRecently('load')) {
     m.pageStart = null
@@ -163,12 +172,7 @@ function pageStart(m: Memory, player: PlayerState | null, view: RoomView, adNow:
   }
   m.pageStart = null
   log(`page start: ${item.videoId} ready`)
-  if (gateCtx().canControl) {
-    m.sentPlayNow = { videoId: item.videoId, at: now }
-    sendRoom({ t: 'playNow', item })
-    return true
-  }
-  toast(`Add ${item.title} to the room?`, 'people', { label: 'Add', run: () => sendRoom({ t: 'add', item }) })
+  openSongPrompt({ videoId: item.videoId, item })
   return false
 }
 
@@ -182,6 +186,13 @@ function noticeUser(m: Memory, player: PlayerState | null, view: RoomView): bool
   const prev = m.last
   m.last = local && player ? { ...local, at: Date.now(), duration: player.duration, seq: pb.seq } : null
   if (prev?.ad || local?.ad) m.adSeenAt = Date.now()
+  // Playing something else after a personal pause puts you on your own, so the next Play is yours too.
+  if (prev && local && !prev.ad && !local.ad &&
+    startedOwn({ away: getState().room.away, prevVideo: prev.videoId, nowVideo: local.videoId, roomVideo: pb.item?.videoId ?? null })) {
+    log(`own: ${brief(prev)} -> ${brief(local)}`)
+    setAway('own')
+    return false
+  }
   if (!prev || !local || Date.now() - m.adSeenAt < AFTER_AD_MS || !pb.item || prev.seq !== pb.seq) return false
   // YouTube Music pauses, resumes and moves on by itself now and then; only a change right after the person did
   // something (a key, a click, a media key) is theirs.
@@ -207,7 +218,7 @@ function noticeUser(m: Memory, player: PlayerState | null, view: RoomView): bool
   }
   if (!prev.playing && local.playing && !ownRecently('play')) {
     const ctx = gateCtx()
-    if (!ctx.personalPause && !(!pb.playing && ctx.canControl)) return false
+    if (ctx.away !== 'paused' && !(!pb.playing && ctx.canControl)) return false
     saw('play')
     return roomGate('playPause')
   }
@@ -221,7 +232,7 @@ function noticeUser(m: Memory, player: PlayerState | null, view: RoomView): bool
 
 /** One sync run. `player` is a fresh read when the player loop has one. */
 export function syncRoom(player: PlayerState | null = readPlayer()): void {
-  const { view, personalPause } = getState().room
+  const { view, away } = getState().room
   if (!inRoom() || !view) {
     memory = null
     return
@@ -229,11 +240,14 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
   if (memory?.roomId !== view.id) {
     memory = {
       roomId: view.id, reported: { loaded: 0, ended: 0 }, sittingOut: null, loading: null, silentFrom: null,
-      ad: { reportedAt: null, skip: '', endedAt: 0 }, last: null, pageStart: null, sentPlayNow: null, adSeenAt: 0,
+      ad: { reportedAt: null, skip: '', endedAt: 0 }, last: null, pageStart: null, adSeenAt: 0,
     }
   }
   const m = memory
   const pb = view.playback
+  // Sitting a song out ends with it ("You'll rejoin at the next one"), and so does being out of sync.
+  if (m.sittingOut !== null && m.sittingOut !== pb.seq) m.sittingOut = null
+  setOutOfSync(m.sittingOut !== null)
   keepGoing(m, player)
   const adInfo = readAdInfo()
   const starting = pb.item !== null && pageStart(m, player, view, adInfo !== null)
@@ -246,11 +260,12 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
   // The person's own move takes effect through the room; the player catches up on the next run.
   if (noticeUser(m, player, view)) return
   let local = toLocal(player)
-  if (m.sittingOut !== null && m.sittingOut !== pb.seq) m.sittingOut = null
-  if (m.sittingOut === null && checkCantPlay(m, pb.seq, pb.item.videoId)) return
+  // Away, the player isn't loading the room's song, so it can't fail to.
+  if (away) m.loading = null
+  else if (m.sittingOut === null && checkCantPlay(m, pb.seq, pb.item.videoId)) return
 
   for (let i = 0; i < MAX_STEPS; i++) {
-    const a = syncStep(local, view, serverNow(), { personalPause, sittingOut: m.sittingOut === pb.seq, reported: m.reported })
+    const a = syncStep(local, view, serverNow(), { away, sittingOut: m.sittingOut === pb.seq, reported: m.reported })
     switch (a.do) {
       case 'none':
         break
@@ -283,15 +298,31 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
   if (m.last && local) m.last = { ...m.last, ...local, at: Date.now() }
 }
 
-/** Runs right after each room change and after a personal pause ends; the player loop runs it every second too. */
+/**
+ * Catch up: back to the room's song at the room's moment, whether you stepped away or fell out of sync. A song you sat
+ * out gets another try.
+ */
+export function catchUp(): void {
+  if (memory) {
+    memory.sittingOut = null
+    memory.loading = null
+  }
+  // A song clicked while away was for you alone; it isn't one to ask about now.
+  clearSongClick()
+  setOutOfSync(false)
+  setAway(null)
+  queueMicrotask(() => syncRoom())
+}
+
+/** Runs right after each room change and after being away ends; the player loop runs it every second too. */
 export function setupRoomSync(): void {
   let last = getState().room.view
-  let away = getState().room.personalPause
+  let away = getState().room.away
   subscribe(() => {
-    const { view, personalPause } = getState().room
-    if (view === last && personalPause === away) return
+    const { view, away: now } = getState().room
+    if (view === last && now === away) return
     last = view
-    away = personalPause
+    away = now
     if (view) queueMicrotask(() => syncRoom())
   })
 }

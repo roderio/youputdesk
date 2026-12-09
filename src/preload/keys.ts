@@ -1,6 +1,7 @@
 /** In-app shortcuts. Global ones are grabbed by Windows before they reach the page, so they're handled in main. */
 import { ACTION_IDS, eventToAccelerator, normalize } from '../shared/shortcuts'
 import { runAction } from './actions'
+import { openSongPrompt } from './room'
 import { getState, setState, updateSettings } from './store'
 
 const isTyping = (e: KeyboardEvent): boolean => {
@@ -14,6 +15,16 @@ export function setupKeys(): void {
     (e) => {
       const s = getState()
       if (s.recording) return
+
+      // The room's song prompt is on top of everything: Escape cancels it, and other keys are its own (Tab, Enter).
+      if (s.room.songPrompt) {
+        if (e.key === 'Escape') {
+          openSongPrompt(null)
+          e.preventDefault()
+          e.stopPropagation()
+        }
+        return
+      }
 
       if (e.key === 'Escape' && (s.panel || s.fullLyrics || s.cheatSheet || s.welcome || s.whatsNew)) {
         // Close the top-most overlay first.

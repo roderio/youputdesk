@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accept, can, deny, disconnect, expire, join, kick, leave, newRoom, requestJoin, setEveryoneControls, setMode, setRole } from '../src/shared/room/members'
+import { accept, can, deny, disconnect, expire, join, kick, leave, newRoom, requestJoin, setEveryoneControls, setMode, setRole, upgradeRoom } from '../src/shared/room/members'
 import { MAX_MEMBERS, type Result, type Room } from '../src/shared/room/types'
 
 const T = 1_000_000
@@ -185,5 +185,22 @@ describe('presence', () => {
 
   it('leaves an empty room when the last member goes', () => {
     expect(leave(newRoom('r1', host, T), 'h', T).members).toEqual([])
+  })
+})
+
+describe('skip and upgrading', () => {
+  it('officers can skip, members only with everyone controls', () => {
+    const room = ok(setRole(withMembers(['o', 'm']), 'h', 'o', 'officer'))
+    expect(can(room, 'o', 'skip')).toBe(true)
+    expect(can(room, 'm', 'skip')).toBe(false)
+    expect(can({ ...room, everyoneControls: true }, 'm', 'skip')).toBe(true)
+  })
+  it('upgradeRoom fills the new fields of an old room', () => {
+    const old = JSON.parse(JSON.stringify(withMembers(['m'])))
+    delete old.repeat; delete old.played; delete old.voting; delete old.votes
+    for (const m of old.members) delete m.solo
+    const up = upgradeRoom(old)
+    expect([up.repeat, up.played, up.voting, up.votes]).toEqual(['off', [], true, { skip: [], continue: {} }])
+    expect(up.members.every((m) => m.solo === false)).toBe(true)
   })
 })

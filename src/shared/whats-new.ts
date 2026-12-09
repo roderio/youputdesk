@@ -27,7 +27,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       {
         icon: 'people',
         title: 'Listening Rooms',
-        text: 'Listen together with friends: start a room, share the Join button on your Discord status, and everyone hears the same song at the same moment, with a shared queue you control.',
+        text: 'Listen together with friends: start a room, share the Join button on your Discord status, and everyone hears the same song at the same moment, with a shared queue you control. Add songs, albums or whole playlists from YouTube Music’s menus, vote to skip when you can’t, and press Catch up after listening on your own.',
         panel: 'room',
       },
     ],

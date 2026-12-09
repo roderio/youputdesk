@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { join, newRoom, setEveryoneControls, setMode, setRole, disconnect } from '../src/shared/room/members'
 import {
-  add, adEnd, adStart, cantPlay, continueWithout, ended, isHeld, loaded, move, pause, play, playNow, positionAt, remove, seek, skip, tick, waitingOn,
+  add, addMany, adEnd, adStart, cantPlay, continueWithout, ended, isHeld, loaded, move, pause, play, playNow, positionAt, remove, seek, setRepeat, shuffle, skip, tick, waitingOn,
 } from '../src/shared/room/playback'
-import { LOAD_HOLD_MS, type Result, type Room } from '../src/shared/room/types'
+import { LOAD_HOLD_MS, MAX_ADD, MAX_QUEUE, type AddResult, type Result, type Room } from '../src/shared/room/types'
 
 const T = 1_000_000
 const song = (n: number, duration = 200) => ({ videoId: `vid${n}`.padEnd(11, 'x'), title: `Song ${n}`, artist: 'Band', duration })
@@ -240,5 +240,149 @@ describe('waiting for ads', () => {
     r = tick(r, T + LOAD_HOLD_MS + 100)
     expect(isHeld(r, T + 10_000)).toBe(true)
     expect(positionAt(r.playback, T + 10_000)).toBe(0)
+  })
+})
+
+describe('adding many', () => {
+  const [a, b, c] = [song(1), song(2), song(3)]
+  const good = (r: AddResult) => {
+    if (!r.ok) throw new Error(`expected ok, got ${r.error}`)
+    return r
+  }
+  const withSong = () => ok(playNow(base(), 'h', a, 'p1', T))
+  const queuedA = () => ok(add(withSong(), 'h', a, 'q1', T))
+  const waiting = (n: number): Room => ({
+    ...withSong(),
+    queue: Array.from({ length: n }, (_, i) => ({ ...song(100 + i), uid: `w${i}`, addedBy: 'h' })),
+  })
+
+  it('adds many in one step and reports what happened', () => {
+    const r = good(addMany(withSong(), 'h', [a, b, c], ['u1', 'u2', 'u3'], T))
+    expect(r.room.queue.map((q) => q.uid)).toEqual(['u1', 'u2', 'u3'])
+    expect([r.added, r.skipped, r.full]).toEqual([3, 0, false])
+  })
+  it('skips songs already waiting, and duplicates within the batch', () => {
+    const r = good(addMany(queuedA(), 'h', [a, b, b], ['u1', 'u2', 'u3'], T))
+    expect(r.room.queue.map((q) => q.videoId)).toEqual([a.videoId, b.videoId])
+    expect([r.added, r.skipped]).toEqual([1, 2])
+  })
+  it('adds duplicates when asked to', () => {
+    expect(good(addMany(queuedA(), 'h', [a], ['u1'], T, true)).added).toBe(1)
+  })
+  it('the song that is playing can be added again', () => {
+    expect(good(addMany(withSong(), 'h', [a], ['u1'], T)).added).toBe(1)
+  })
+  it('adds as many as fit under the cap and says it was full', () => {
+    const items = Array.from({ length: MAX_ADD }, (_, i) => song(i))
+    const r = good(addMany(waiting(MAX_QUEUE - 10), 'h', items, items.map((_, i) => `n${i}`), T))
+    expect([r.added, r.full, r.room.queue.length]).toEqual([10, true, MAX_QUEUE])
+  })
+  it('refuses more than the most allowed at once', () => {
+    const items = Array.from({ length: MAX_ADD + 1 }, (_, i) => song(i))
+    expect(addMany(withSong(), 'h', items, items.map((_, i) => `n${i}`), T)).toEqual({ ok: false, error: 'bad-input' })
+  })
+  it('refuses an empty batch, a mismatch of uids, and strangers', () => {
+    expect(addMany(withSong(), 'h', [], [], T)).toEqual({ ok: false, error: 'bad-input' })
+    expect(addMany(withSong(), 'h', [a, b], ['u1'], T)).toEqual({ ok: false, error: 'bad-input' })
+    expect(addMany(withSong(), 'zz', [a], ['u1'], T)).toEqual({ ok: false, error: 'unknown-member' })
+  })
+  it('counts songs without a length as skipped', () => {
+    const r = good(addMany(withSong(), 'h', [song(5, 0), b], ['u1', 'u2'], T))
+    expect([r.added, r.skipped]).toEqual([1, 1])
+  })
+  it('a silent room starts the first added song', () => {
+    const r = good(addMany(base(), 'h', [a, b, c], ['u1', 'u2', 'u3'], T))
+    expect(r.room.playback.item?.uid).toBe('u1')
+    expect(r.room.queue.map((q) => q.uid)).toEqual(['u2', 'u3'])
+  })
+  it('add refuses when the queue is full', () => {
+    expect(add(waiting(MAX_QUEUE), 'h', song(999), 'x', T)).toEqual({ ok: false, error: 'queue-full' })
+  })
+})
+
+describe('shuffle and repeat', () => {
+  const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  /** Song 1 playing, songs 2..n queued. */
+  function withQueue(n: number): Room {
+    let r = ok(playNow(base(), 'h', song(1), 'u1', T))
+    for (let i = 2; i <= n; i++) r = ok(add(r, 'h', song(i), `u${i}`, T))
+    return r
+  }
+  /** The load hold runs out, then the song plays to its end. */
+  const finish = (r: Room) => {
+    const start = r.playback.at + LOAD_HOLD_MS + 1
+    const going = tick(r, start)
+    return ok(ended(going, 'h', going.playback.seq, start + 1000 * going.playback.item!.duration))
+  }
+
+  it('shuffle reorders the queue once, for control only', () => {
+    const r = withQueue(6)
+    const out = ok(shuffle(r, 'h', seeded(1)))
+    expect(out.queue.map((q) => q.uid)).not.toEqual(r.queue.map((q) => q.uid))
+    expect(out.queue.map((q) => q.uid).sort()).toEqual(r.queue.map((q) => q.uid).sort())
+    expect(r.queue.map((q) => q.uid)).toEqual(['u2', 'u3', 'u4', 'u5', 'u6'])
+    expect(shuffle(r, 's', seeded(1))).toEqual({ ok: false, error: 'not-allowed' })
+    expect(shuffle(r, 'nobody', seeded(1))).toEqual({ ok: false, error: 'unknown-member' })
+  })
+
+  it('repeat queue brings played songs back in order when the queue runs out', () => {
+    let r = ok(setRepeat(withQueue(2), 'h', 'queue'))
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u2')
+    expect(r.played.map((q) => q.uid)).toEqual(['u1'])
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(r.queue.map((q) => q.uid)).toEqual(['u2'])
+    expect(r.played).toEqual([])
+  })
+
+  it('repeat queue with a single song keeps playing it', () => {
+    let r = ok(setRepeat(withQueue(1), 'h', 'queue'))
+    const seq = r.playback.seq
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(r.playback.seq).toBe(seq + 1)
+    expect(r.queue).toEqual([])
+    expect(r.played).toEqual([])
+  })
+
+  it('without repeat the room goes silent after the last song', () => {
+    const r = finish(withQueue(1))
+    expect(r.playback.item).toBeNull()
+    expect(r.played.map((q) => q.uid)).toEqual(['u1'])
+  })
+
+  it('repeat one restarts the song at its end with a new seq', () => {
+    let r = ok(setRepeat(withQueue(2), 'h', 'one'))
+    const seq = r.playback.seq
+    r = finish(r)
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(r.playback).toMatchObject({ seq: seq + 1, position: 0 })
+    expect(r.queue.map((q) => q.uid)).toEqual(['u2'])
+    expect(r.played).toEqual([])
+  })
+
+  it('skip under repeat one moves on', () => {
+    const r = ok(setRepeat(withQueue(2), 'h', 'one'))
+    const out = ok(skip(r, 'h', r.playback.seq, T))
+    expect(out.playback.item?.uid).toBe('u2')
+    expect(out.played.map((q) => q.uid)).toEqual(['u1'])
+  })
+
+  it('played keeps at most 200', () => {
+    let r = withQueue(1)
+    for (let i = 2; i <= 205; i++) {
+      r = { ...r, queue: [{ ...song(i), uid: `u${i}`, addedBy: 'h' }] }
+      r = ok(skip(r, 'h', r.playback.seq, T))
+    }
+    expect(r.played).toHaveLength(200)
+    expect(r.played[0].uid).toBe('u5')
+    expect(r.played.at(-1)?.uid).toBe('u204')
+  })
+
+  it('setRepeat needs control', () => {
+    const r = withQueue(2)
+    expect(setRepeat(r, 's', 'one')).toEqual({ ok: false, error: 'not-allowed' })
+    expect(ok(setRepeat(r, 'h', 'queue')).repeat).toBe('queue')
   })
 })

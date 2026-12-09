@@ -18,6 +18,8 @@ npx wrangler deploy
 Wrangler prints the address, like `https://youputdesk-rooms.<your-account>.workers.dev`. Put it in
 `src/shared/config.ts` as `ROOM_RELAY_URL`, with `wss://` instead of `https://`, and release a new app version.
 
+Redeploy the relay (`npx wrangler deploy` from `relay/`) before shipping an app version with room queue adding, voting or Catch up. Older relays don't know the new messages.
+
 ## Develop
 
 ```sh

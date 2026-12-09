@@ -15,7 +15,8 @@ const SEEK_STEP = 10
 export function runAction(id: Command, arg?: number): void {
   const s = getState()
   switch (id) {
-    // In a listening room these go through the room's rules first (who can control); outside one, roomGate says no.
+    // In a listening room these (and shuffle and repeat) go through the room's rules first (who can control); outside
+    // one, roomGate says no.
     case 'playPause':
       if (!roomGate('playPause')) playerCommand('playPause')
       break
@@ -50,6 +51,8 @@ export function runAction(id: Command, arg?: number): void {
     }
     case 'shuffle':
     case 'repeat': {
+      // In a room, the room's shuffle and repeat (with control); on your own or outside a room, YouTube Music's.
+      if (roomGate(id)) break
       if (!clickToggle(id)) {
         toast('Play a song first', 'info')
         break

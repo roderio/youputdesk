@@ -3,9 +3,12 @@
  * LOAD_HOLD_MS) for everyone to load it, and the whole room waits while anyone is in an ad. Pure functions.
  */
 import { can, findMember } from './members'
-import { fail, LOAD_HOLD_MS, okResult, type AdInfo, type Member, type Playback, type QueueItem, type Result, type Room } from './types'
-
-type NewItem = Omit<QueueItem, 'uid' | 'addedBy'>
+import {
+  fail, LOAD_HOLD_MS, MAX_ADD, MAX_PLAYED, MAX_QUEUE, okResult,
+  type AddResult, type AdInfo, type Member, type NewItem, type Playback, type QueueItem, type Result, type Room,
+} from './types'
+import type { Permission } from './members'
+import { recount } from './votes'
 
 /** Where the song is at relay time `now`, in seconds. Stands still while paused or held. */
 export function positionAt(pb: Playback, now: number): number {
@@ -14,8 +17,8 @@ export function positionAt(pb: Playback, now: number): number {
   return pb.item ? Math.min(pos, pb.item.duration) : pos
 }
 
-/** Members who count right now: connected, and not let go for this song. */
-const counted = (m: Member) => m.connected && !m.continuedWithout
+/** Members who count right now: connected, not let go for this song, and following the room rather than on their own. */
+export const counted = (m: Member) => m.connected && !m.continuedWithout && !m.solo
 
 /** Members the room is waiting on because of an ad. */
 export const waitingOn = (room: Room, _now: number): Member[] => room.members.filter((m) => counted(m) && m.ad !== null)
@@ -50,20 +53,36 @@ function newSong(room: Room, item: QueueItem | null, now: number): Room {
     held: item !== null,
   }
   const members = room.members.map((m) => ({ ...m, loaded: false, cantPlay: false, continuedWithout: false }))
-  return settle({ ...room, members, playback }, now)
+  // Skip votes were about the song that just ended; votes to go on without someone last as long as their ad.
+  const votes = room.votes.skip.length ? { ...room.votes, skip: [] } : room.votes
+  return settle({ ...room, members, playback, votes }, now)
 }
 
-const nextSong = (room: Room, now: number): Room => {
-  const [next, ...rest] = room.queue
-  return newSong({ ...room, queue: rest }, next ?? null, now)
+/**
+ * Moves on to the next song. The one that just played goes onto `played` (oldest dropped past MAX_PLAYED). With Repeat
+ * queue and nothing left waiting, `played` becomes the queue again; its uids are free to reuse as nothing queued has them.
+ */
+export const nextSong = (room: Room, now: number): Room => {
+  let { queue, played } = room
+  const done = room.playback.item
+  if (done) {
+    played = played.length >= MAX_PLAYED ? played.slice(played.length - MAX_PLAYED + 1) : played.slice()
+    played.push(done)
+  }
+  if (queue.length === 0 && room.repeat === 'queue' && played.length > 0) {
+    queue = played
+    played = []
+  }
+  const [next, ...rest] = queue
+  return newSong({ ...room, queue: rest, played }, next ?? null, now)
 }
 
 const validItem = (item: NewItem): boolean => Number.isFinite(item.duration) && item.duration > 0
 
-/** Checks shared by every playback command: a member with control, aimed at the song that's playing. */
-function controlled(room: Room, by: string, seq: number, run: () => Room): Result {
+/** Checks shared by every playback command: a member with the permission, aimed at the song that's playing. */
+function controlled(room: Room, by: string, seq: number, run: () => Room, permission: Permission = 'control'): Result {
   if (!findMember(room, by)) return fail('unknown-member')
-  if (!can(room, by, 'control')) return fail('not-allowed')
+  if (!can(room, by, permission)) return fail('not-allowed')
   if (seq !== room.playback.seq) return fail('stale')
   return okResult(run())
 }
@@ -83,9 +102,42 @@ const patchMember = (room: Room, id: string, change: Partial<Member>): Room => (
 export function add(room: Room, by: string, item: NewItem, uid: string, now: number): Result {
   if (!findMember(room, by)) return fail('unknown-member')
   if (!validItem(item)) return fail('bad-input')
+  if (room.queue.length >= MAX_QUEUE) return fail('queue-full')
   const queued: QueueItem = { ...item, uid, addedBy: by }
   if (room.playback.item === null) return okResult(newSong(room, queued, now))
   return okResult({ ...room, queue: [...room.queue, queued] })
+}
+
+/**
+ * Adds a batch in one pass. Songs already waiting (or repeated in the batch) are skipped unless `allowDuplicates`; the
+ * playing song may be added again. Stops at MAX_QUEUE waiting and says so. A silent room starts the first one added.
+ */
+export function addMany(room: Room, by: string, items: NewItem[], uids: string[], now: number, allowDuplicates = false): AddResult {
+  if (!findMember(room, by)) return { ok: false, error: 'unknown-member' }
+  if (items.length < 1 || items.length > MAX_ADD || uids.length !== items.length) return { ok: false, error: 'bad-input' }
+  const seen = new Set(room.queue.map((q) => q.videoId))
+  const added: QueueItem[] = []
+  let skipped = 0
+  let full = false
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
+    if (!validItem(item) || (!allowDuplicates && seen.has(item.videoId))) {
+      skipped++
+      continue
+    }
+    if (room.queue.length + added.length >= MAX_QUEUE) {
+      full = true
+      break
+    }
+    seen.add(item.videoId)
+    added.push({ ...item, uid: uids[i], addedBy: by })
+  }
+  if (added.length === 0) return { ok: true, room, added: 0, skipped, full }
+  const silent = room.playback.item === null
+  const next = silent ? added[0] : null
+  const queue = silent ? room.queue.concat(added.slice(1)) : room.queue.concat(added)
+  const grown = { ...room, queue }
+  return { ok: true, room: next ? newSong(grown, next, now) : grown, added: added.length, skipped, full }
 }
 
 export function remove(room: Room, by: string, uid: string): Result {
@@ -105,6 +157,27 @@ export function move(room: Room, by: string, uid: string, toIndex: number): Resu
   return okResult({ ...room, queue: [...rest.slice(0, at), item, ...rest.slice(at)] })
 }
 
+/** Mixes the waiting songs (Fisher-Yates on a copy). `rand` is injected so tests are repeatable. */
+export function shuffle(room: Room, by: string, rand: () => number): Result {
+  if (!findMember(room, by)) return fail('unknown-member')
+  if (!can(room, by, 'control')) return fail('not-allowed')
+  const queue = room.queue.slice()
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    const t = queue[i]
+    queue[i] = queue[j]
+    queue[j] = t
+  }
+  return okResult({ ...room, queue })
+}
+
+export function setRepeat(room: Room, by: string, mode: Room['repeat']): Result {
+  if (!findMember(room, by)) return fail('unknown-member')
+  if (!can(room, by, 'control')) return fail('not-allowed')
+  if (mode !== 'off' && mode !== 'queue' && mode !== 'one') return fail('bad-input')
+  return okResult({ ...room, repeat: mode })
+}
+
 export const play = (room: Room, by: string, seq: number, now: number): Result =>
   controlled(room, by, seq, () => ({ ...room, playback: { ...room.playback, playing: true, at: now } }))
 
@@ -117,7 +190,8 @@ export const seek = (room: Room, by: string, seq: number, position: number, now:
     return { ...room, playback: { ...room.playback, position: Math.max(0, Math.min(max, position)), at: now } }
   })
 
-export const skip = (room: Room, by: string, seq: number, now: number): Result => controlled(room, by, seq, () => nextSong(room, now))
+export const skip = (room: Room, by: string, seq: number, now: number): Result =>
+  controlled(room, by, seq, () => nextSong(room, now), 'skip')
 
 /** Someone with control started a song from the page: it plays for everyone now; the queue stays as it was. */
 export function playNow(room: Room, by: string, item: NewItem, uid: string, now: number): Result {
@@ -133,7 +207,7 @@ export const ENDED_SLACK_S = 5
 export function ended(room: Room, by: string, seq: number, now: number): Result {
   const item = room.playback.item
   if (item && positionAt(room.playback, now) < item.duration - ENDED_SLACK_S) return fail('stale')
-  return reported(room, by, seq, () => nextSong(room, now))
+  return reported(room, by, seq, () => (room.repeat === 'one' && item ? newSong(room, item, now) : nextSong(room, now)))
 }
 
 export const loaded = (room: Room, by: string, seq: number, now: number): Result =>
@@ -159,8 +233,12 @@ export function adEnd(room: Room, by: string, now: number): Result {
 export function continueWithout(room: Room, by: string, target: string, now: number): Result {
   if (!findMember(room, by) || !findMember(room, target)) return fail('unknown-member')
   if (!mayContinueWithout(room, by, target)) return fail('not-allowed')
-  return okResult(settle(patchMember(room, target, { continuedWithout: true }), now))
+  return okResult(letGo(room, target, now))
 }
+
+/** What Continue without does, shared with the vote that does the same. */
+export const letGo = (room: Room, target: string, now: number): Room =>
+  settle(patchMember(room, target, { continuedWithout: true }), now)
 
 /** The rule behind continueWithout, for showing the button only to those it will work for. */
 export function mayContinueWithout(room: Pick<Room, 'members' | 'everyoneControls'>, by: string, target: string): boolean {
@@ -170,5 +248,17 @@ export function mayContinueWithout(room: Pick<Room, 'members' | 'everyoneControl
   return can(room, by, 'continueWithout') || t.role === 'host' || !someoneInCharge
 }
 
-/** Timers: ends the load hold when it runs out, and catches holds that ended because someone dropped. */
-export const tick = (room: Room, now: number): Room => settle(room, now)
+/**
+ * Listening on your own: the room stops waiting for your ads and loading, and you stop counting in votes. Anyone may,
+ * for themselves only.
+ */
+export function setSolo(room: Room, by: string, on: boolean, now: number): Result {
+  if (!findMember(room, by)) return fail('unknown-member')
+  return okResult(settle(patchMember(room, by, { solo: on }), now))
+}
+
+/**
+ * Timers: ends the load hold when it runs out, and catches holds that ended because someone dropped. Also acts on votes
+ * that now pass because voters left, dropped or went on their own.
+ */
+export const tick = (room: Room, now: number): Room => settle(recount(room, now), now)

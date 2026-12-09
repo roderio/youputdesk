@@ -1,11 +1,13 @@
 /** The Room tab: start or leave a room, see who's in it, the shared queue, and (for the host) who can do what. */
+import { Component } from 'preact'
 import { useState } from 'preact/hooks'
 import { inviteUrl } from '../../shared/room/links'
 import { can, findMember } from '../../shared/room/members'
 import type { RoomView } from '../../shared/room/protocol'
-import type { JoinMode, Member, QueueItem } from '../../shared/room/types'
-import { canAddCurrent, memberActions, rowActions } from '../../shared/room/ui'
-import { dropInvite, joinRoom, leaveRoom, sendRoom, setPersonalPause, signIn, startRoom } from '../room'
+import { MAX_QUEUE, type JoinMode, type Member } from '../../shared/room/types'
+import { canAddCurrent, memberActions, rowActions, skipVote } from '../../shared/room/ui'
+import { dropInvite, joinRoom, leaveRoom, sendRoom, signIn, startRoom } from '../room'
+import { addMyQueue, addSong } from '../room-adding'
 import { toast, updateSettings, useUi } from '../store'
 import { Icon } from './icons'
 import { PRIVACY_TEXT } from './Modals'
@@ -80,7 +82,7 @@ function Start() {
 function MemberRow({ view, you, m }: { view: RoomView; you: string; m: Member }) {
   const actions = memberActions(view, you, m.id)
   const [open, setOpen] = useState(false)
-  const status = !m.connected ? 'reconnecting…' : m.ad ? 'in an ad' : ''
+  const status = !m.connected ? 'reconnecting…' : m.solo ? 'on their own' : m.ad ? 'in an ad' : ''
   return (
     <div class="room-member">
       <span class={`dot ${m.connected ? 'on' : ''}`} />
@@ -100,30 +102,127 @@ function MemberRow({ view, you, m }: { view: RoomView; you: string; m: Member })
   )
 }
 
-function QueueRow({ view, you, item, index }: { view: RoomView; you: string; item: QueueItem; index: number }) {
-  const actions = rowActions(view, you, item)
-  const by = findMember(view, item.addedBy)
-  return (
-    <div class="room-song">
-      <span class="num">{index + 1}</span>
-      <div class="song-text">
-        <div class="song-title">{item.title}</div>
-        <div class="faint">{item.artist}{by ? ` · added by ${item.addedBy === you ? 'you' : by.name}` : ''}</div>
+interface QueueRowProps {
+  uid: string
+  title: string
+  artist: string
+  byName: string
+  index: number
+  canRemove: boolean
+  canUp: boolean
+  canDown: boolean
+}
+
+/**
+ * Takes only plain values and redraws only when one changes, so a vote, an ad or a join doesn't redraw all 200 rows.
+ * A class because the project has no memo helper, and this is all `memo` would do.
+ */
+class QueueRow extends Component<QueueRowProps> {
+  shouldComponentUpdate(next: QueueRowProps) {
+    const a = this.props
+    return a.uid !== next.uid || a.title !== next.title || a.artist !== next.artist || a.byName !== next.byName
+      || a.index !== next.index || a.canRemove !== next.canRemove || a.canUp !== next.canUp || a.canDown !== next.canDown
+  }
+
+  render({ uid, title, artist, byName, index, canRemove, canUp, canDown }: QueueRowProps) {
+    return (
+      <div class="room-song">
+        <span class="num">{index + 1}</span>
+        <div class="song-text">
+          <div class="song-title">{title}</div>
+          <div class="faint">{artist}{byName ? ` · added by ${byName}` : ''}</div>
+        </div>
+        {canUp && <IconButton icon="up" size={18} label="Move up" onClick={() => sendRoom({ t: 'move', uid, to: index - 1 })} />}
+        {canDown && <IconButton icon="down" size={18} label="Move down" onClick={() => sendRoom({ t: 'move', uid, to: index + 1 })} />}
+        {canRemove && <IconButton icon="close" size={18} label={`Remove ${title}`} onClick={() => sendRoom({ t: 'remove', uid })} />}
       </div>
-      {actions.includes('moveUp') && <IconButton icon="up" size={18} label="Move up" onClick={() => sendRoom({ t: 'move', uid: item.uid, to: index - 1 })} />}
-      {actions.includes('moveDown') && <IconButton icon="down" size={18} label="Move down" onClick={() => sendRoom({ t: 'move', uid: item.uid, to: index + 1 })} />}
-      {actions.includes('remove') && <IconButton icon="close" size={18} label={`Remove ${item.title}`} onClick={() => sendRoom({ t: 'remove', uid: item.uid })} />}
+    )
+  }
+}
+
+/** Shuffle and repeat for the room. Everyone sees the state; only people with control can change it. */
+function PlayControls({ view, you }: { view: RoomView; you: string }) {
+  const control = can(view, you, 'control')
+  const away = useUi((s) => s.room.away)
+  // On your own you don't vote; the button would only come back when the relay's view catches up.
+  const vote = away ? null : skipVote(view, you)
+  const repeat = (mode: 'queue' | 'one') => sendRoom({ t: 'setRepeat', mode: view.repeat === mode ? 'off' : mode })
+  return (
+    <div class="room-controls">
+      <button type="button" class="btn" disabled={!control} onClick={() => sendRoom({ t: 'shuffle' })}>
+        <Icon name="shuffle" size={18} />
+        <span>Shuffle</span>
+      </button>
+      <button type="button" class="btn" aria-pressed={view.repeat === 'queue'} disabled={!control} onClick={() => repeat('queue')}>
+        <Icon name="repeat" size={18} />
+        <span>Repeat queue</span>
+      </button>
+      <button type="button" class="btn" aria-pressed={view.repeat === 'one'} disabled={!control} onClick={() => repeat('one')}>
+        <Icon name="repeatOne" size={18} />
+        <span>Repeat one</span>
+      </button>
+      {vote && (
+        <button type="button" class="btn" aria-pressed={vote.voted}
+          onClick={() => sendRoom({ t: 'voteSkip', seq: view.playback.seq, on: !vote.voted })}>
+          <Icon name="next" size={18} />
+          <span>Vote to skip ({vote.count} of {vote.needed})</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Add ▾: the song that's playing, or My queue. It follows the player on its own, so the room's queue list above it
+ * isn't redrawn every second while a song plays.
+ */
+function AddMenu() {
+  const player = useUi((s) => s.player)
+  const upNext = useUi((s) => s.room.upNext)
+  const withPicks = useUi((s) => s.settings.room.queueIncludesPicks)
+  const [open, setOpen] = useState(false)
+  const addable = canAddCurrent(player)
+  const mine = upNext ? upNext.mine + (withPicks ? upNext.picks : 0) : 0
+  const pick = (run: () => void) => () => {
+    setOpen(false)
+    run()
+  }
+  const addPlaying = () => {
+    if (player) void addSong(player.videoId, { videoId: player.videoId, title: player.title, artist: player.artist, duration: player.duration })
+  }
+  return (
+    <div class="room-add">
+      <button type="button" class="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="add" size={18} />
+        <span>Add</span>
+        <Icon name="down" size={16} />
+      </button>
+      {open && (
+        <div class="room-menu" role="menu">
+          <button type="button" role="menuitem" disabled={!addable.ok} onClick={pick(addPlaying)}>
+            The song that's playing
+            {!addable.ok && <span class="faint">{addable.reason}</span>}
+          </button>
+          <button type="button" role="menuitem" disabled={mine === 0} onClick={pick(() => void addMyQueue())}>
+            My queue ({mine} {mine === 1 ? 'song' : 'songs'})
+            {mine === 0 && <span class="faint">Your queue was empty when you joined</span>}
+          </button>
+          <label class="room-check">
+            <input type="checkbox" checked={withPicks}
+              onChange={(e) => updateSettings('room', { queueIncludesPicks: (e.target as HTMLInputElement).checked })} />
+            Include YouTube Music's picks
+          </label>
+        </div>
+      )}
+      <p class="hint">Tip: right-click any song, album or playlist to add it</p>
     </div>
   )
 }
 
 function InRoom({ view, you }: { view: RoomView; you: string }) {
   const phase = useUi((s) => s.room.phase)
-  const player = useUi((s) => s.player)
-  const away = useUi((s) => s.room.personalPause)
   const discordOn = useUi((s) => s.settings.discord.enabled)
   const isHost = can(view, you, 'settings')
-  const addable = canAddCurrent(player)
   const now = view.playback.item
   const invite = () => {
     navigator.clipboard.writeText(inviteUrl(view.id, view.inviteKey)).then(
@@ -142,15 +241,6 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
         <Button icon="link" onClick={invite}>Invite</Button>
         <Button icon="exit" onClick={leaveRoom}>Leave</Button>
       </div>
-
-      {away && (
-        <div class="room-away">
-          <Icon name="pause" size={18} />
-          <span>Paused just for you. The room plays on.</span>
-          <span class="spacer" />
-          <Button primary icon="play" onClick={() => setPersonalPause(false)}>Back to room</Button>
-        </div>
-      )}
 
       <div class="room-members">
         {view.members.map((m) => <MemberRow key={m.id} view={view} you={you} m={m} />)}
@@ -175,8 +265,11 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
               {MODES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </select>
           </Row>
-          <Row icon="play" title="Everyone can control" hint="Off: only you play, pause, skip and reorder. Everyone can always add songs">
+          <Row icon="play" title="Everyone can control" hint="Off: only you play, pause and reorder, and officers can skip. Everyone can always add songs">
             <Switch checked={view.everyoneControls} label="Everyone can control" onChange={(on) => sendRoom({ t: 'setEveryoneControls', on })} />
+          </Row>
+          <Row icon="people" title="Let members vote" hint="Members who can't skip or go on without someone can vote to. It passes with more than half of them, and at least 2">
+            <Switch checked={view.voting} label="Let members vote" onChange={(on) => sendRoom({ t: 'setVoting', on })} />
           </Row>
           {!discordOn && view.mode !== 'invite' && (
             <Row icon="chat" title="Show a Join button on your Discord status?" hint={PRIVACY_TEXT.discord.hint}>
@@ -198,18 +291,20 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
         ) : (
           <p class="hint">Nothing yet. Add a song to start the room.</p>
         )}
+        {now && <PlayControls view={view} you={you} />}
       </Section>
 
-      <Section title="Up next">
+      <Section title={`Up next · ${view.queue.length} of ${MAX_QUEUE}`}>
         {view.queue.length === 0 && <p class="hint">The queue is empty.</p>}
-        {view.queue.map((q, i) => <QueueRow key={q.uid} view={view} you={you} item={q} index={i} />)}
-        <div class="room-actions">
-          <Button icon="add" disabled={!addable.ok}
-            onClick={() => player && sendRoom({ t: 'add', item: { videoId: player.videoId, title: player.title, artist: player.artist, duration: player.duration } })}>
-            Add the song that's playing
-          </Button>
-          {!addable.ok && <span class="hint">{addable.reason}</span>}
-        </div>
+        {view.queue.map((q, i) => {
+          const actions = rowActions(view, you, q)
+          const by = findMember(view, q.addedBy)
+          return (
+            <QueueRow key={q.uid} uid={q.uid} title={q.title} artist={q.artist} byName={by ? (q.addedBy === you ? 'you' : by.name) : ''}
+              index={i} canRemove={actions.includes('remove')} canUp={actions.includes('moveUp')} canDown={actions.includes('moveDown')} />
+          )
+        })}
+        <AddMenu />
       </Section>
     </div>
   )

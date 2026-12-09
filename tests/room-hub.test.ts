@@ -316,3 +316,89 @@ describe('member IDs', () => {
     expect(io.closed).not.toContain('c1')
   })
 })
+
+describe('queue tools and voting', () => {
+  function withTwo(): void {
+    started()
+    say(hub, 'c1', { t: 'setMode', mode: 'public' })
+    hub.open(ID, 'c2')
+    say(hub, 'c2', hello('s', 'Sam'))
+    hub.open(ID, 'c3')
+    say(hub, 'c3', hello('t', 'Tia'))
+    io.clear()
+  }
+  const songs = (n: number) => Array.from({ length: n }, (_, i) => ({ ...item, videoId: `vid${String(i).padStart(8, '0')}`, title: `S${i}` }))
+
+  it('addMany sends one view to everyone and an added answer to the sender', () => {
+    withTwo()
+    const saves = io.saved.length
+    say(hub, 'c2', { t: 'addMany', items: songs(50) })
+    expect(io.saved.length).toBe(saves + 1)
+    for (const c of ['c1', 'c2', 'c3']) expect(io.to(c).filter((m) => m.t === 'view')).toHaveLength(1)
+    expect(io.to('c2').filter((m) => m.t === 'added')).toEqual([{ t: 'added', added: 50, skipped: 0, full: false }])
+    expect(io.to('c1').some((m) => m.t === 'added')).toBe(false)
+  })
+
+  it('answers added with nothing added when every song is already there, without a new view', () => {
+    withTwo()
+    say(hub, 'c1', { t: 'addMany', items: songs(3) })
+    io.clear()
+    say(hub, 'c2', { t: 'addMany', items: songs(3).slice(1) })
+    expect(io.sent).toEqual([{ conn: 'c2', msg: { t: 'added', added: 0, skipped: 2, full: false } }])
+  })
+
+  it('answers a refused addMany with an error to the sender only', () => {
+    withTwo()
+    say(hub, 'c2', { t: 'addMany', items: [] })
+    expect(io.sent.every((s) => s.conn === 'c2' && s.msg.t === 'error')).toBe(true)
+    expect(io.sent).toHaveLength(1)
+  })
+
+  it('shuffle and setRepeat reach everyone', () => {
+    withTwo()
+    say(hub, 'c1', { t: 'addMany', items: songs(6) })
+    io.clear()
+    say(hub, 'c1', { t: 'shuffle' })
+    say(hub, 'c1', { t: 'setRepeat', mode: 'queue' })
+    for (const c of ['c1', 'c2', 'c3']) {
+      expect(io.to(c).filter((m) => m.t === 'view')).toHaveLength(2)
+      expect(io.last(c).view.repeat).toBe('queue')
+    }
+  })
+
+  it('a skip vote that passes moves the room on', () => {
+    withTwo()
+    say(hub, 'c1', { t: 'addMany', items: songs(2) })
+    const seq = io.last('c2').view.playback.seq
+    say(hub, 'c2', { t: 'voteSkip', seq, on: true })
+    expect(io.last('c1').view.playback.item.title).toBe('S0')
+    say(hub, 'c3', { t: 'voteSkip', seq, on: true })
+    expect(io.last('c1').view.playback.item.title).toBe('S1')
+  })
+
+  it('goes solo and back for the sender', () => {
+    withTwo()
+    say(hub, 'c2', { t: 'setSolo', on: true })
+    expect(io.last('c1').view.members.find((m: any) => m.id === 's').solo).toBe(true)
+  })
+
+  it('restores an old room without the new fields', () => {
+    started()
+    say(hub, 'c1', { t: 'add', item })
+    const old: any = structuredClone(io.saved.at(-1)!)
+    for (const k of ['repeat', 'played', 'voting', 'votes']) delete old[k]
+    for (const m of old.members) delete m.solo
+    const io2 = new FakeIO()
+    io2.t = io.t + 1000
+    const hub2 = new Hub(io2)
+    hub2.restore(old)
+    hub2.open(ID, 'c5')
+    say(hub2, 'c5', hello('h', 'Host'))
+    io2.clear()
+    say(hub2, 'c5', { t: 'add', item: { ...item, title: 'Next' } })
+    say(hub2, 'c5', { t: 'voteSkip', seq: 1, on: true })
+    expect(io2.to('c5').some((m) => m.t === 'view')).toBe(true)
+    expect(() => hub2.alarm()).not.toThrow()
+    expect(io2.last('c5').view.repeat).toBe('off')
+  })
+})

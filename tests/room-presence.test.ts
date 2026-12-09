@@ -85,3 +85,19 @@ describe('presenceSong', () => {
     expect(presenceSong({ ...player, ad: true }, { item: null })).toBeNull()
   })
 })
+
+describe('listening on your own', () => {
+  const player = {
+    videoId: 'kJQP7kiw5Fk', title: 'Despacito', artist: 'Luis Fonsi', album: 'Vida', artwork: 'https://x/cover.jpg',
+    playing: true, ad: false, position: 42, duration: 282,
+  }
+  const item = { uid: 'u1', videoId: 'dQw4w9WgXcQ', title: 'Never Gonna Give You Up', artist: 'Rick Astley', duration: 213, addedBy: 'm1' }
+
+  it('a solo member shows their own song and keeps Join room', () => {
+    expect(presenceSong(player, { item, solo: true })).toMatchObject({ videoId: 'kJQP7kiw5Fk', title: 'Despacito', waiting: false })
+    // Their own ad isn't the room waiting: nothing new to show (the status they had stays up).
+    expect(presenceSong({ ...player, ad: true }, { item, solo: true })).toBeNull()
+    expect(presenceButtons({ roomId: ROOM, mode: 'public' }, player.videoId)[0]).toEqual({ label: 'Join room', url: inviteUrl(ROOM) })
+    expect(presenceVisible({ playing: false, ad: true, showWhenPaused: false, inRoom: true })).toBe(true)
+  })
+})

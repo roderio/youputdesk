@@ -40,6 +40,21 @@ export const SEL = {
   signInButton: 'ytmusic-nav-bar a.sign-in-link, ytmusic-nav-bar .sign-in-link',
   /** Player-page tabs: Up next, Lyrics, Related… */
   playerPageTabs: 'ytmusic-player-page tp-yt-paper-tab',
+  /**
+   * Where YouTube Music puts its right-click and ⋮ menus: a dropdown holding a menu renderer with a listbox of items.
+   * The dropdown is kept and hidden (aria-hidden) between menus.
+   */
+  popupContainer: 'ytmusic-popup-container',
+  menuPopup: 'ytmusic-menu-popup-renderer',
+  menuList: 'tp-yt-paper-listbox',
+  menuDropdown: 'tp-yt-iron-dropdown',
+  /** The row or header a menu was opened from, and its title: an album's name when the data API has none. */
+  menuOpenerRow: 'ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer, ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer',
+  menuOpenerTitle: '.title',
+  /** Up next: the queue, its items, and the Automix section holding YouTube Music's own picks. */
+  queueItem: 'ytmusic-player-queue ytmusic-player-queue-item',
+  queueCounterpart: '#counterpart-renderer',
+  queueAutomix: '#automix-contents',
 } as const
 
 /** Classes on the player while an ad plays. */

@@ -3,7 +3,8 @@ import { gate, type GateCtx } from '../src/shared/room/gate'
 
 /** In a room, song (seq 4, 200 s long) playing at 60 s. */
 const ctx = (o: Partial<GateCtx> = {}): GateCtx => ({
-  inRoom: true, canControl: true, personalPause: false, hasSong: true, seq: 4, playing: true, position: 60, duration: 200, ...o,
+  inRoom: true, canControl: true, canSkip: true, away: null, hasSong: true, seq: 4, playing: true, position: 60, duration: 200, repeat: 'off',
+  ...o,
 })
 
 describe('gate', () => {
@@ -39,30 +40,56 @@ describe('gate', () => {
     })
 
     it('play/pause brings you back from a personal pause first', () => {
-      expect(gate('playPause', 0, ctx({ personalPause: true }))).toEqual({ do: 'backToRoom' })
+      expect(gate('playPause', 0, ctx({ away: 'paused' }))).toEqual({ do: 'backToRoom' })
     })
   })
 
   describe('without control', () => {
-    const member = (o: Partial<GateCtx> = {}) => ctx({ canControl: false, ...o })
+    const member = (o: Partial<GateCtx> = {}) => ctx({ canControl: false, canSkip: false, ...o })
 
     it('play/pause pauses only you, and the next press takes you back', () => {
       expect(gate('playPause', 0, member())).toEqual({ do: 'personalPause' })
-      expect(gate('playPause', 0, member({ personalPause: true }))).toEqual({ do: 'backToRoom' })
+      expect(gate('playPause', 0, member({ away: 'paused' }))).toEqual({ do: 'backToRoom' })
       // A paused room is no different: it's still yours to step out of.
       expect(gate('playPause', 0, member({ playing: false }))).toEqual({ do: 'personalPause' })
     })
 
     it('blocks skipping, going back and seeking, saying why', () => {
-      expect(gate('next', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host can skip in this room' })
+      expect(gate('next', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host and officers can skip in this room' })
       expect(gate('previous', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host can go back in this room' })
       expect(gate('seekBy', 10, member())).toEqual({ do: 'blocked', notice: 'Only the host can seek in this room' })
       expect(gate('seekTo', 10, member())).toEqual({ do: 'blocked', notice: 'Only the host can seek in this room' })
     })
 
-    it('blocks them the same during a personal pause', () => {
-      expect(gate('next', 0, member({ personalPause: true }))).toEqual({ do: 'blocked', notice: 'Only the host can skip in this room' })
-      expect(gate('seekTo', 10, member({ personalPause: true }))).toEqual({ do: 'blocked', notice: 'Only the host can seek in this room' })
+    it('officers skip directly', () => {
+      // An officer can skip but not play, pause or seek for the room.
+      const officer = member({ canSkip: true })
+      expect(gate('next', 0, officer)).toEqual({ do: 'room', message: { t: 'skip', seq: 4 } })
+      expect(gate('previous', 0, officer)).toEqual({ do: 'blocked', notice: 'Only the host can go back in this room' })
+      expect(gate('playPause', 0, officer)).toEqual({ do: 'personalPause' })
     })
+
+    it('shuffle and repeat need control', () => {
+      expect(gate('shuffle', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host can shuffle in this room' })
+      expect(gate('repeat', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host can change repeat in this room' })
+      expect(gate('shuffle', 0, member({ canSkip: true }))).toMatchObject({ do: 'blocked' })
+      expect(gate('shuffle', 0, ctx())).toEqual({ do: 'room', message: { t: 'shuffle' } })
+      // Repeat steps the way YouTube Music's button does: off, queue, one, off.
+      expect(gate('repeat', 0, ctx())).toEqual({ do: 'room', message: { t: 'setRepeat', mode: 'queue' } })
+      expect(gate('repeat', 0, ctx({ repeat: 'queue' }))).toEqual({ do: 'room', message: { t: 'setRepeat', mode: 'one' } })
+      expect(gate('repeat', 0, ctx({ repeat: 'one' }))).toEqual({ do: 'room', message: { t: 'setRepeat', mode: 'off' } })
+    })
+  })
+
+  it('away controls stay local', () => {
+    const all = ['playPause', 'next', 'previous', 'seekBy', 'seekTo', 'shuffle', 'repeat'] as const
+    // On your own, the player bar and media keys are yours, with or without control.
+    for (const cmd of all) {
+      expect(gate(cmd, 10, ctx({ away: 'own' }))).toEqual({ do: 'local' })
+      expect(gate(cmd, 10, ctx({ away: 'own', canControl: false, canSkip: false }))).toEqual({ do: 'local' })
+    }
+    // Paused on your own: Play catches you up; the rest is still yours.
+    expect(gate('playPause', 0, ctx({ away: 'paused', canControl: false }))).toEqual({ do: 'backToRoom' })
+    for (const cmd of all.slice(1)) expect(gate(cmd, 10, ctx({ away: 'paused', canControl: false }))).toEqual({ do: 'local' })
   })
 })

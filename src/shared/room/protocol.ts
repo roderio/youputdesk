@@ -3,13 +3,12 @@
  * receives: parseClientMessage checks every field and keeps only the ones it knows.
  */
 import { can } from './members'
-import type { JoinMode, QueueItem, Room, RoomError } from './types'
+import { MAX_ADD } from './types'
+import type { JoinMode, NewItem, Room, RoomError } from './types'
 
 export const PROTOCOL_VERSION = 1
-/** Longer messages are refused before parsing. */
-export const MAX_MESSAGE_BYTES = 8 * 1024
-
-export type NewItem = Omit<QueueItem, 'uid' | 'addedBy'>
+/** Longer messages are refused before parsing. Room for MAX_ADD songs with the longest titles and artists. */
+export const MAX_MESSAGE_BYTES = 32 * 1024
 
 export type ClientMessage =
   | { t: 'hello'; v: number; clientId: string; name: string; create?: boolean; key?: string }
@@ -19,20 +18,30 @@ export type ClientMessage =
   | { t: 'setMode'; mode: JoinMode }
   | { t: 'setEveryoneControls'; on: boolean }
   | { t: 'add' | 'playNow'; item: NewItem }
+  | { t: 'addMany'; items: NewItem[]; allowDuplicates?: boolean }
+  | { t: 'shuffle' }
+  | { t: 'setRepeat'; mode: Room['repeat'] }
+  | { t: 'voteSkip'; seq: number; on: boolean }
+  | { t: 'voteContinue'; id: string; on: boolean }
+  | { t: 'setVoting' | 'setSolo'; on: boolean }
   | { t: 'remove'; uid: string }
   | { t: 'move'; uid: string; to: number }
   | { t: 'play' | 'pause' | 'skip' | 'ended' | 'loaded' | 'cantPlay'; seq: number }
   | { t: 'seek'; seq: number; position: number }
   | { t: 'adStart'; timeLeft: number; skippable: boolean; skippableIn: number | null }
 
-/** The room as one member sees it: never who was kicked, and join requests only for those who can accept them. */
-export type RoomView = Omit<Room, 'banned' | 'requests'> & { requests: Room['requests'] | null }
+/**
+ * The room as one member sees it: never who was kicked, and join requests only for those who can accept them. The
+ * played list can be 200 songs long, so only its count goes out.
+ */
+export type RoomView = Omit<Room, 'banned' | 'requests' | 'played'> & { requests: Room['requests'] | null; playedCount: number }
 
 export type ServerMessage =
   | { t: 'welcome'; you: string; view: RoomView; serverNow: number }
   | { t: 'view'; view: RoomView; serverNow: number }
   | { t: 'pending'; serverNow: number }
   | { t: 'error'; error: RoomError | 'version' | 'room-not-found'; serverNow: number }
+  | { t: 'added'; added: number; skipped: number; full: boolean }
   | { t: 'kicked' }
   | { t: 'pong'; serverNow: number }
 
@@ -63,7 +72,8 @@ const text = (v: unknown, min: number, max: number): string | null => {
   return s.length >= min && s.length <= max ? s : null
 }
 
-function item(v: unknown): NewItem | null {
+/** A song to add, checked; null when any field is missing or out of range. */
+export function parseItem(v: unknown): NewItem | null {
   if (!isObj(v) || typeof v.videoId !== 'string' || !VIDEO_ID.test(v.videoId)) return null
   const title = text(v.title, 1, 200)
   const artist = text(v.artist, 0, 200)
@@ -114,9 +124,35 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof m.on === 'boolean' ? { t, on: m.on } : null
     case 'add':
     case 'playNow': {
-      const it = item(m.item)
+      const it = parseItem(m.item)
       return it === null ? null : { t, item: it }
     }
+    case 'addMany': {
+      if (!Array.isArray(m.items) || m.items.length < 1 || m.items.length > MAX_ADD) return null
+      if (m.allowDuplicates !== undefined && typeof m.allowDuplicates !== 'boolean') return null
+      const items: NewItem[] = []
+      for (const raw of m.items) {
+        const it = parseItem(raw)
+        if (it === null) return null
+        items.push(it)
+      }
+      return { t, items, ...(m.allowDuplicates === undefined ? {} : { allowDuplicates: m.allowDuplicates }) }
+    }
+    case 'shuffle':
+      return { t }
+    case 'setRepeat':
+      return m.mode === 'off' || m.mode === 'queue' || m.mode === 'one' ? { t, mode: m.mode } : null
+    case 'voteSkip': {
+      const seq = int(m.seq, 0, Number.MAX_SAFE_INTEGER)
+      return seq === null || typeof m.on !== 'boolean' ? null : { t, seq, on: m.on }
+    }
+    case 'voteContinue': {
+      const target = id(m.id)
+      return target === null || typeof m.on !== 'boolean' ? null : { t, id: target, on: m.on }
+    }
+    case 'setVoting':
+    case 'setSolo':
+      return typeof m.on === 'boolean' ? { t, on: m.on } : null
     case 'remove': {
       const uid = id(m.uid)
       return uid === null ? null : { t, uid }
@@ -152,8 +188,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 }
 
 export function viewFor(room: Room, memberId: string): RoomView {
-  const { banned: _banned, requests, ...rest } = room
-  return { ...rest, requests: can(room, memberId, 'accept') ? requests : null }
+  const { banned: _banned, requests, played, ...rest } = room
+  return { ...rest, playedCount: played.length, requests: can(room, memberId, 'accept') ? requests : null }
 }
 
 export const serverMessage = (m: ServerMessage): string => JSON.stringify(m)

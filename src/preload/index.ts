@@ -21,6 +21,7 @@ import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
 import { pauseOffscreenSpinners } from './spinners'
 import { IDLE_ROOM, setupRoomPage } from './room'
+import { setupRoomAdding } from './room-adding'
 import { setupRoomControls } from './room-controls'
 import { setupRoomSync, syncLog, syncRoom } from './room-sync'
 import { syncVolume } from './volume'
@@ -146,6 +147,7 @@ async function start(): Promise<void> {
     setupRoomPage(info.assumeSignedIn === true)
     setupRoomSync()
     setupRoomControls()
+    setupRoomAdding()
     // Before consent the privacy screen shows instead, and opens the tour when it's answered.
     if (settings.privacy.consented && !settings.onboarding.done) setTimeout(() => setState({ welcome: true }), 1500)
     // After an update with new features, say what's new, once.
