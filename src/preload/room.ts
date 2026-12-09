@@ -4,9 +4,11 @@
  */
 import { ipcRenderer } from 'electron'
 import { IPC, type RoomEvent } from '../shared/ipc'
+import { addedText, MAX_UP_NEXT, type AddedWhat, type Progress, type UpNext } from '../shared/room/adding'
 import type { ClientMessage, RoomView } from '../shared/room/protocol'
+import type { NewItem } from '../shared/room/types'
 import { SEL } from '../shared/selectors'
-import { isSignedIn } from './page'
+import { isSignedIn, readUpNext } from './page'
 import { getState, setState, subscribe, toast } from './store'
 
 export interface RoomUi {
@@ -21,9 +23,11 @@ export interface RoomUi {
   pendingLink: string | null
   /** Paused just for this person: the room plays on, and "Back to room" (or play) catches them up. */
   personalPause: boolean
+  /** How many songs My queue has (the person's own, and YouTube Music's picks); null until known. */
+  upNext: { mine: number; picks: number } | null
 }
 
-export const IDLE_ROOM: RoomUi = { phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null, personalPause: false }
+export const IDLE_ROOM: RoomUi = { phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null, personalPause: false, upNext: null }
 
 const ERRORS: Record<string, string> = {
   version: 'Update YouputDesk to join this room.',
@@ -69,6 +73,46 @@ export function leaveRoom(): void {
 /** Send a room command. Playback commands are aimed at the song now playing. */
 export function sendRoom(m: Exclude<ClientMessage, { t: 'hello' }>): void {
   ipcRenderer.send(IPC.roomCommand, m)
+}
+
+/** Adds waiting for the relay's answer, oldest first. The answer names no add, but they come back in order. */
+const pendingAdds: { what: AddedWhat; at: number; done?: (r: Added) => void }[] = []
+type Added = Extract<RoomEvent, { t: 'added' }>
+/** An add with no answer by now never got one (refused, or lost to a dropped connection). */
+const ADD_ANSWER_MS = 15_000
+
+/** Send one add of up to 50 songs; the relay's answer becomes a toast, and `done` hears it first. */
+export function sendAdd(items: NewItem[], what: AddedWhat, opts: { allowDuplicates?: boolean; done?: (r: Added) => void } = {}): void {
+  pendingAdds.push({ what, at: Date.now(), done: opts.done })
+  sendRoom({ t: 'addMany', items, ...(opts.allowDuplicates ? { allowDuplicates: true } : {}) })
+}
+
+function answered(r: Added): void {
+  const now = Date.now()
+  while (pendingAdds.length > 0 && now - pendingAdds[0].at > ADD_ANSWER_MS) pendingAdds.shift()
+  const p = pendingAdds.shift()
+  if (!p) return
+  p.done?.(r)
+  toast(addedText(p.what, r), r.added > 0 ? 'people' : 'info')
+}
+
+/** One of main's notes for this room (see IPC.roomNoteGet), or null. */
+export const getNote = <T extends Progress | UpNext>(key: string): Promise<T | null> =>
+  ipcRenderer.invoke(IPC.roomNoteGet, key).then((v: T | null) => v ?? null, () => null)
+export const setNote = (key: string, value: Progress | UpNext): void => ipcRenderer.send(IPC.roomNoteSet, key, value)
+
+/**
+ * Keep Up next as it is now, before the room's song replaces it with YouTube Music's own mix: that's what My queue
+ * adds. Read at once, but only kept if main has none for this room yet (after a page reload it already has the real one).
+ */
+function keepUpNext(): void {
+  const read = readUpNext()
+  const now: UpNext = { mine: read.mine.slice(0, MAX_UP_NEXT), picks: read.picks.slice(0, MAX_UP_NEXT) }
+  getNote<UpNext>('upnext').then((kept) => {
+    if (!kept) setNote('upnext', now)
+    const u = kept ?? now
+    if (inRoom()) patch({ upNext: { mine: u.mine.length, picks: u.picks.length } })
+  })
 }
 
 export const inRoom = (): boolean => room().phase === 'in' || room().phase === 'reconnecting'
@@ -121,9 +165,13 @@ function received(e: RoomEvent): void {
   switch (e.t) {
     case 'connection':
       if (e.state === 'open') return
+      // Answers to adds sent on the old connection won't come.
+      pendingAdds.length = 0
       if (room().phase !== 'idle' || e.state === 'connecting') patch({ phase: e.state === 'closed' ? 'idle' : e.state })
       return
     case 'welcome':
+      // Joining (or a reloaded page finding the room), not coming back after a dropped connection.
+      if (room().phase !== 'in' && room().phase !== 'reconnecting') keepUpNext()
       return patch({ phase: 'in', you: e.you, view: e.view, error: null, ...offset })
     case 'view':
       return patch({ view: e.view, phase: room().phase === 'reconnecting' ? 'in' : room().phase, ...offset })
@@ -138,9 +186,12 @@ function received(e: RoomEvent): void {
       } else patch({ error: text || null, ...offset })
       return
     }
+    case 'added':
+      return answered(e)
     case 'kicked':
       return
     case 'left':
+      pendingAdds.length = 0
       return setState({ room: { ...IDLE_ROOM, pendingLink: room().pendingLink, error: LEFT[e.reason] ?? room().error } })
   }
 }

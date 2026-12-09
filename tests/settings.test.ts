@@ -111,4 +111,8 @@ describe('Listening Rooms settings', () => {
     expect(DEFAULT_SETTINGS.room.name).toBe('')
     expect(DEFAULT_SETTINGS.roomClient.id).toBe('')
   })
+  it('queueIncludesPicks defaults to false', () => {
+    expect(DEFAULT_SETTINGS.room.queueIncludesPicks).toBe(false)
+    expect(withDefaults(DEFAULT_SETTINGS, { room: { name: 'Sam' } }).room).toEqual({ name: 'Sam', queueIncludesPicks: false })
+  })
 })

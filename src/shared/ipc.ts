@@ -132,6 +132,14 @@ export const IPC = {
   roomLinkGet: 'room:link-get',
   /** page → main: the person set the waiting invite aside ("Not now"). */
   roomLinkClear: 'room:link-clear',
+  /**
+   * page → main (invoke): one of the room's notes, or null. Notes are kept in main for as long as we're in the room, so a
+   * page reload doesn't lose them: how far each playlist (`list:<playlistId>`) and My queue (`queue`) have been added,
+   * as { from }, and the Up next list as it was on joining (`upnext`).
+   */
+  roomNoteGet: 'room:note-get',
+  /** page → main: set a room note (key, value). */
+  roomNoteSet: 'room:note-set',
   /** page → main: whether YouTube Music is signed in (rooms need an account). */
   signedIn: 'page:signed-in',
   /** updater window ↔ main */

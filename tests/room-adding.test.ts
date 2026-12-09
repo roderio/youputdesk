@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addedText, pickBatch } from '../src/shared/room/adding'
+import { addedText, parseNote, pickBatch } from '../src/shared/room/adding'
 import type { NewItem } from '../src/shared/room/types'
 
 const song = (n: number, duration = 200): NewItem => ({ videoId: `vid${n}`.padEnd(11, 'x'), title: `Song ${n}`, artist: 'Band', duration })
@@ -70,5 +70,24 @@ describe('addedText', () => {
   it('says when every song was already waiting', () => {
     expect(addedText(list(0, false), r(0, 50))).toBe("Those songs are already in the room's queue.")
     expect(addedText({ kind: 'song', title: 'Something', from: 0, reachedEnd: true, count: 1 }, r(0, 1))).toBe("Those songs are already in the room's queue.")
+  })
+})
+
+describe('parseNote', () => {
+  it('takes progress for a playlist or My queue, and the Up next copy', () => {
+    expect(parseNote('list:PLabc_-1', { from: 50 })).toEqual({ from: 50 })
+    expect(parseNote('queue', { from: 0, extra: 'x' })).toEqual({ from: 0 })
+    expect(parseNote('upnext', { mine: [song(1)], picks: [song(2)] })).toEqual({ mine: [song(1)], picks: [song(2)] })
+  })
+
+  it('refuses unknown keys and odd values', () => {
+    expect(parseNote('other', { from: 1 })).toBeNull()
+    expect(parseNote('list:bad id', { from: 1 })).toBeNull()
+    expect(parseNote('list:PLabc', { from: -1 })).toBeNull()
+    expect(parseNote('list:PLabc', { from: 1.5 })).toBeNull()
+    expect(parseNote('queue', null)).toBeNull()
+    expect(parseNote('upnext', { from: 1 })).toBeNull()
+    expect(parseNote('upnext', { mine: [{ ...song(1), videoId: 'short' }], picks: [] })).toBeNull()
+    expect(parseNote('upnext', { mine: songs(1001), picks: [] })).toBeNull()
   })
 })

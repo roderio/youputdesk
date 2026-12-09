@@ -1,4 +1,5 @@
 /** Adding many songs at once: which ones go next, and what the toast says afterwards. Pure. */
+import { parseItem } from './protocol'
 import { MAX_ADD, MAX_QUEUE } from './types'
 import type { NewItem } from './types'
 
@@ -46,4 +47,36 @@ export function addedText(what: AddedWhat, r: { added: number; skipped: number; 
   if (!title || (what.from === 0 && what.reachedEnd)) return `Added ${songs(r.added)} to the room.`
   const part = what.from === 0 ? 'first' : what.reachedEnd ? 'last' : 'next'
   return `Added the ${part} ${songs(r.added)} of ${title}.`
+}
+
+/** How far a playlist (`list:<playlistId>`) or My queue (`queue`) has been added: where the next add starts. */
+export interface Progress {
+  from: number
+}
+/** Up next as it was on joining (`upnext`): the person's own songs, and YouTube Music's picks. */
+export interface UpNext {
+  mine: NewItem[]
+  picks: NewItem[]
+}
+
+const PROGRESS_KEY = /^(queue|list:[\w-]{1,128})$/
+/** Most songs kept from each part of Up next: far more than anyone adds while in one room. */
+export const MAX_UP_NEXT = 1000
+
+/** A room note main can keep, checked and copied; null for an unknown key or a value that doesn't fit it. */
+export function parseNote(key: unknown, value: unknown): Progress | UpNext | null {
+  if (typeof key !== 'string' || typeof value !== 'object' || value === null) return null
+  const v = value as Record<string, unknown>
+  if (PROGRESS_KEY.test(key)) {
+    return Number.isInteger(v.from) && (v.from as number) >= 0 && (v.from as number) <= 1_000_000 ? { from: v.from as number } : null
+  }
+  if (key !== 'upnext') return null
+  const list = (a: unknown): NewItem[] | null => {
+    if (!Array.isArray(a) || a.length > MAX_UP_NEXT) return null
+    const out = a.map(parseItem)
+    return out.every((it) => it !== null) ? (out as NewItem[]) : null
+  }
+  const mine = list(v.mine)
+  const picks = list(v.picks)
+  return mine && picks ? { mine, picks } : null
 }

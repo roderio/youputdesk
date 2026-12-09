@@ -89,8 +89,12 @@ export type Settings = {
     /** Listening Rooms (sends song IDs, titles, the room's queue and your display name to the YouputDesk relay). */
     rooms: boolean
   }
-  /** Listening Rooms: how you appear to others. */
-  room: { name: string }
+  /** Listening Rooms: how you appear to others, and what My queue adds. */
+  room: {
+    name: string
+    /** My queue also adds YouTube Music's own picks (its Automix songs), after yours. */
+    queueIncludesPicks: boolean
+  }
   /** The random ID the room relay knows this app by. Main only; made on first use. */
   roomClient: { id: string }
 }
@@ -112,7 +116,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarding: { done: false, notesSeen: '' },
   playback: { volume: null, smoothTransitions: true, fadeSeconds: 3, fadeInSeconds: 1, skipSilence: true },
   privacy: { consented: false, onlineLyrics: true, updateChecks: true, unison: false, unisonAsked: false, rooms: false },
-  room: { name: '' },
+  room: { name: '', queueIncludesPicks: false },
   roomClient: { id: '' },
 }
 

@@ -3,9 +3,10 @@ import { useState } from 'preact/hooks'
 import { inviteUrl } from '../../shared/room/links'
 import { can, findMember } from '../../shared/room/members'
 import type { RoomView } from '../../shared/room/protocol'
-import type { JoinMode, Member, QueueItem } from '../../shared/room/types'
+import { MAX_QUEUE, type JoinMode, type Member, type QueueItem } from '../../shared/room/types'
 import { canAddCurrent, memberActions, rowActions } from '../../shared/room/ui'
 import { dropInvite, joinRoom, leaveRoom, sendRoom, setPersonalPause, signIn, startRoom } from '../room'
+import { addMyQueue, addSong } from '../room-adding'
 import { toast, updateSettings, useUi } from '../store'
 import { Icon } from './icons'
 import { PRIVACY_TEXT } from './Modals'
@@ -117,13 +118,58 @@ function QueueRow({ view, you, item, index }: { view: RoomView; you: string; ite
   )
 }
 
+/**
+ * Add ▾: the song that's playing, or My queue. It follows the player on its own, so the room's queue list above it
+ * isn't redrawn every second while a song plays.
+ */
+function AddMenu() {
+  const player = useUi((s) => s.player)
+  const upNext = useUi((s) => s.room.upNext)
+  const withPicks = useUi((s) => s.settings.room.queueIncludesPicks)
+  const [open, setOpen] = useState(false)
+  const addable = canAddCurrent(player)
+  const mine = upNext ? upNext.mine + (withPicks ? upNext.picks : 0) : 0
+  const pick = (run: () => void) => () => {
+    setOpen(false)
+    run()
+  }
+  const addPlaying = () => {
+    if (player) void addSong(player.videoId, { videoId: player.videoId, title: player.title, artist: player.artist, duration: player.duration })
+  }
+  return (
+    <div class="room-add">
+      <button type="button" class="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="add" size={18} />
+        <span>Add</span>
+        <Icon name="down" size={16} />
+      </button>
+      {open && (
+        <div class="room-menu" role="menu">
+          <button type="button" role="menuitem" disabled={!addable.ok} onClick={pick(addPlaying)}>
+            The song that's playing
+            {!addable.ok && <span class="faint">{addable.reason}</span>}
+          </button>
+          <button type="button" role="menuitem" disabled={mine === 0} onClick={pick(() => void addMyQueue())}>
+            My queue ({mine} {mine === 1 ? 'song' : 'songs'})
+            {mine === 0 && <span class="faint">Your queue was empty when you joined</span>}
+          </button>
+          <label class="room-check">
+            <input type="checkbox" checked={withPicks}
+              onChange={(e) => updateSettings('room', { queueIncludesPicks: (e.target as HTMLInputElement).checked })} />
+            Include YouTube Music's picks
+          </label>
+        </div>
+      )}
+      <p class="hint">Tip: right-click any song, album or playlist to add it</p>
+    </div>
+  )
+}
+
 function InRoom({ view, you }: { view: RoomView; you: string }) {
   const phase = useUi((s) => s.room.phase)
-  const player = useUi((s) => s.player)
   const away = useUi((s) => s.room.personalPause)
   const discordOn = useUi((s) => s.settings.discord.enabled)
   const isHost = can(view, you, 'settings')
-  const addable = canAddCurrent(player)
   const now = view.playback.item
   const invite = () => {
     navigator.clipboard.writeText(inviteUrl(view.id, view.inviteKey)).then(
@@ -200,16 +246,10 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
         )}
       </Section>
 
-      <Section title="Up next">
+      <Section title={`Up next · ${view.queue.length} of ${MAX_QUEUE}`}>
         {view.queue.length === 0 && <p class="hint">The queue is empty.</p>}
         {view.queue.map((q, i) => <QueueRow key={q.uid} view={view} you={you} item={q} index={i} />)}
-        <div class="room-actions">
-          <Button icon="add" disabled={!addable.ok}
-            onClick={() => player && sendRoom({ t: 'add', item: { videoId: player.videoId, title: player.title, artist: player.artist, duration: player.duration } })}>
-            Add the song that's playing
-          </Button>
-          {!addable.ok && <span class="hint">{addable.reason}</span>}
-        </div>
+        <AddMenu />
       </Section>
     </div>
   )

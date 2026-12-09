@@ -1,7 +1,7 @@
 /**
- * Reads YouTube Music's data API (innertube) responses into songs for the room's queue. Pure, and tested on saved
- * responses. YouTube Music can change these shapes at any time, so every path is optional: an entry that doesn't fit
- * is skipped, and a response that doesn't fit at all is null.
+ * Reads YouTube Music's data API (innertube) responses, and its Up next list, into songs for the room's queue. Pure,
+ * and tested on saved responses. YouTube Music can change these shapes at any time, so every path is optional: an
+ * entry that doesn't fit is skipped, and a response that doesn't fit at all is null.
  */
 import type { NewItem } from './types'
 
@@ -137,4 +137,37 @@ export function parseSong(json: unknown): NewItem | null {
   const secs = Number(str(at(d, 'lengthSeconds')) ?? NaN)
   const duration = Number.isInteger(secs) && secs > 0 && secs <= MAX_SECONDS ? secs : null
   return song(at(d, 'videoId'), str(at(d, 'title')) ?? '', str(at(d, 'author')) ?? '', duration)
+}
+
+/** One row of YouTube Music's Up next list, as the page reads it off the queue's own data. */
+export interface UpNextRow {
+  videoId: string
+  title: string
+  /** The byline's runs: artists, then " • " and the album or views. */
+  byline: string[]
+  /** "3:07" */
+  length: string
+  /** The song that's playing. */
+  selected: boolean
+  /** In the Automix section: YouTube Music's picks, not the person's own queue. */
+  automix: boolean
+}
+
+/**
+ * Up next after the song that's playing (the whole list when nothing is), as songs: the person's own, then YouTube
+ * Music's picks. Rows that can't be added (no ID, no length) are left out.
+ */
+export function parseUpNext(rows: UpNextRow[]): { mine: NewItem[]; picks: NewItem[] } {
+  let start = 0
+  rows.forEach((r, i) => {
+    if (r.selected) start = i + 1
+  })
+  const mine: NewItem[] = []
+  const picks: NewItem[] = []
+  for (const r of rows.slice(start)) {
+    const dot = r.byline.findIndex((t) => t.trim() === '•')
+    const it = song(r.videoId, r.title, (dot === -1 ? r.byline : r.byline.slice(0, dot)).join(''), clockSeconds(r.length))
+    if (it) (r.automix ? picks : mine).push(it)
+  }
+  return { mine, picks }
 }

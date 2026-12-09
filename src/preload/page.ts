@@ -4,6 +4,8 @@
  */
 import { contextBridge } from 'electron'
 import type { PlayerState } from '../shared/ipc'
+import type { NewItem } from '../shared/room/types'
+import { parseUpNext, type UpNextRow } from '../shared/room/ytm'
 import { SEL } from '../shared/selectors'
 
 const inPage = <A extends unknown[], R>(func: (...args: A) => R, ...args: A): R =>
@@ -296,4 +298,76 @@ export function hookMediaActions(): void {
   } catch {
     // Without the hook, media keys still work; the room just can't tell them from YouTube Music's own moves.
   }
+}
+
+/**
+ * What a YouTube Music menu would add to its queue: its "Add to queue" (or "Play next") item carries the target in its
+ * data, which only the main world can see. `index`: which of the page's menu renderers, in document order.
+ */
+export function readMenuTarget(index: number): { videoId?: string; playlistId?: string } | null {
+  try {
+    return inPage((selector: string, i: number) => {
+      const popup = document.querySelectorAll(selector)[i]
+      if (!popup) return null
+      for (const el of popup.querySelectorAll('*')) {
+        const t = (el as unknown as { data?: { serviceEndpoint?: { queueAddEndpoint?: { queueTarget?: Record<string, unknown> } } } }).data
+          ?.serviceEndpoint?.queueAddEndpoint?.queueTarget
+        if (!t) continue
+        if (typeof t.videoId === 'string' && /^[\w-]{11}$/.test(t.videoId)) return { videoId: t.videoId }
+        if (typeof t.playlistId === 'string' && /^[\w-]{1,128}$/.test(t.playlistId)) return { playlistId: t.playlistId }
+        return null
+      }
+      return null
+    }, SEL.menuPopup, index)
+  } catch {
+    return null
+  }
+}
+
+/** Close YouTube Music's open menu the way it closes itself (its dropdown's own close). */
+export function closeMenu(index: number): void {
+  try {
+    inPage((selector: string, dropdown: string, i: number) => {
+      const d = document.querySelectorAll(selector)[i]?.closest(dropdown) as (Element & { close?: () => void }) | null
+      d?.close?.()
+    }, SEL.menuPopup, SEL.menuDropdown, index)
+  } catch {
+    // The menu stays open; the add still goes ahead.
+  }
+}
+
+/**
+ * Up next as YouTube Music has it, read off its queue items' data (main world only). The Automix section's items are
+ * YouTube Music's picks; a song with a video counterpart shows twice, so the counterpart is left out.
+ */
+export function readUpNext(): { mine: NewItem[]; picks: NewItem[] } {
+  let rows: UpNextRow[] | null = null
+  try {
+    rows = inPage((item: string, counterpart: string, automix: string) => {
+      const text = (t: unknown): string[] => {
+        const runs = (t as { runs?: { text?: unknown }[] } | undefined)?.runs
+        if (Array.isArray(runs)) return runs.map((r) => (typeof r?.text === 'string' ? r.text : ''))
+        const simple = (t as { simpleText?: unknown } | undefined)?.simpleText
+        return typeof simple === 'string' ? [simple] : []
+      }
+      const out: UpNextRow[] = []
+      for (const el of document.querySelectorAll(item)) {
+        if (el.closest(counterpart)) continue
+        const d = (el as unknown as { data?: Record<string, unknown> }).data
+        if (!d || typeof d.videoId !== 'string') continue
+        out.push({
+          videoId: d.videoId,
+          title: text(d.title).join(''),
+          byline: text(d.shortBylineText ?? d.longBylineText),
+          length: text(d.lengthText).join(''),
+          selected: d.selected === true || el.hasAttribute('selected'),
+          automix: !!el.closest(automix),
+        })
+      }
+      return out
+    }, SEL.queueItem, SEL.queueCounterpart, SEL.queueAutomix)
+  } catch {
+    rows = null
+  }
+  return parseUpNext(Array.isArray(rows) ? rows : [])
 }

@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { ROOM_RELAY_URL } from '../shared/config'
 import { IPC, type RoomEvent } from '../shared/ipc'
+import { parseNote } from '../shared/room/adding'
 import { backoff } from '../shared/room/backoff'
 import { relayAddress } from '../shared/room/links'
 import { isFinalRefusal, parseClientMessage, PROTOCOL_VERSION, type ClientMessage, type RoomView, type ServerMessage } from '../shared/room/protocol'
@@ -43,6 +44,10 @@ let welcomed = false
 let invite: string | null = null
 /** Invite keys from links opened this run, by room. Main keeps them; the page only ever sees the room ID. */
 const inviteKeys = new Map<string, string>()
+/** The page's notes for the room it's in (see IPC.roomNoteGet). Here so a page reload keeps them; gone on leaving. */
+const notes = new Map<string, NonNullable<ReturnType<typeof parseNote>>>()
+/** Plenty for every playlist someone adds in one sitting. */
+const MAX_NOTES = 500
 
 export const currentRoom = (): Readonly<Current> | null => current
 
@@ -88,6 +93,7 @@ export function openInvite(roomId: string, key?: string): void {
 export function leaveRoom(notify = true): void {
   const was = current
   current = null
+  notes.clear()
   clearTimeout(retryTimer)
   clearInterval(pingTimer)
   const socket = ws
@@ -101,6 +107,7 @@ export function leaveRoom(notify = true): void {
 
 function end(reason: Extract<RoomEvent, { t: 'left' }>['reason']): void {
   current = null
+  notes.clear()
   toPage({ t: 'left', reason })
   roomEvents.emit('left')
 }
@@ -191,6 +198,12 @@ export function setupRoom(): void {
     return current.create ? { t: 'connection', state: 'connecting' } : { t: 'pending', serverNow, serverOffset: lastOffset }
   })
   ipcMain.on(IPC.roomCommand, (e, m: unknown) => fromMain(e) && command(m))
+  ipcMain.handle(IPC.roomNoteGet, (e, key: unknown) => (fromMain(e) && current && typeof key === 'string' ? notes.get(key) ?? null : null))
+  ipcMain.on(IPC.roomNoteSet, (e, key: unknown, value: unknown) => {
+    const note = fromMain(e) && current ? parseNote(key, value) : null
+    if (!note || (notes.size >= MAX_NOTES && !notes.has(key as string))) return
+    notes.set(key as string, note)
+  })
   ipcMain.handle(IPC.roomLinkGet, (e): string | null => (fromMain(e) ? invite : null))
   ipcMain.on(IPC.roomLinkClear, (e) => {
     if (fromMain(e)) invite = null

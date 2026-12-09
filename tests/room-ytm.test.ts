@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { parsePlaylistPage, parseSong } from '../src/shared/room/ytm'
+import { parsePlaylistPage, parseSong, parseUpNext, type UpNextRow } from '../src/shared/room/ytm'
 import { parseClientMessage } from '../src/shared/room/protocol'
 
 /** Saved, trimmed responses from YouTube Music's data API, signed out. */
@@ -120,5 +120,27 @@ describe('parseSong', () => {
     for (const odd of [null, undefined, 'x', 42, [], {}, { videoDetails: null }, { videoDetails: { videoId: 'short' } }]) {
       expect(parseSong(odd)).toBeNull()
     }
+  })
+})
+
+describe('parseUpNext', () => {
+  const row = (n: number, extra: Partial<UpNextRow> = {}): UpNextRow => ({
+    videoId: `vid${n}`.padEnd(11, 'x'), title: `Song ${n}`, byline: ['Band', ' • ', 'Album'], length: '3:0' + n, selected: false, automix: false, ...extra,
+  })
+  const song = (n: number) => ({ videoId: `vid${n}`.padEnd(11, 'x'), title: `Song ${n}`, artist: 'Band', duration: 180 + n })
+
+  it("keeps what comes after the song that's playing, your songs apart from YouTube Music's picks", () => {
+    const rows = [row(1), row(2, { selected: true }), row(3), row(4), row(5, { automix: true }), row(6, { automix: true })]
+    expect(parseUpNext(rows)).toEqual({ mine: [song(3), song(4)], picks: [song(5), song(6)] })
+  })
+
+  it('takes the whole list when nothing is playing, and skips rows it cannot use', () => {
+    const rows = [row(1), row(2, { videoId: 'bad' }), row(3, { length: '' }), row(4, { title: '  ' }), row(5, { automix: true })]
+    expect(parseUpNext(rows)).toEqual({ mine: [song(1)], picks: [song(5)] })
+  })
+
+  it('has only picks left while one of them is playing', () => {
+    const rows = [row(1), row(2, { automix: true, selected: true }), row(3, { automix: true })]
+    expect(parseUpNext(rows)).toEqual({ mine: [], picks: [song(3)] })
   })
 })

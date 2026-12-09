@@ -72,7 +72,8 @@ const text = (v: unknown, min: number, max: number): string | null => {
   return s.length >= min && s.length <= max ? s : null
 }
 
-function item(v: unknown): NewItem | null {
+/** A song to add, checked; null when any field is missing or out of range. */
+export function parseItem(v: unknown): NewItem | null {
   if (!isObj(v) || typeof v.videoId !== 'string' || !VIDEO_ID.test(v.videoId)) return null
   const title = text(v.title, 1, 200)
   const artist = text(v.artist, 0, 200)
@@ -123,7 +124,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof m.on === 'boolean' ? { t, on: m.on } : null
     case 'add':
     case 'playNow': {
-      const it = item(m.item)
+      const it = parseItem(m.item)
       return it === null ? null : { t, item: it }
     }
     case 'addMany': {
@@ -131,7 +132,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (m.allowDuplicates !== undefined && typeof m.allowDuplicates !== 'boolean') return null
       const items: NewItem[] = []
       for (const raw of m.items) {
-        const it = item(raw)
+        const it = parseItem(raw)
         if (it === null) return null
         items.push(it)
       }
