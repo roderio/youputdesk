@@ -97,6 +97,8 @@ export const IPC = {
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
   settingsChanged: 'settings:changed',
+  /** page → main, synchronous, at preload start: the player layout setting, needed before YouTube Music's code runs. */
+  playerLayout: 'ui:player-layout',
   playerState: 'player:state',
   adState: 'ad:state',
   /** page → main: press YTM's Skip button with a real mouse click at these page coordinates. */

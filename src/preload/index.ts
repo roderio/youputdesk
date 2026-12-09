@@ -3,7 +3,7 @@
  * anything here. It must stay inert outside YTM, since the main window also briefly shows
  * consent and sign-out pages.
  */
-import { ipcRenderer, webFrame } from 'electron'
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import { IPC, type DiscordStatus, type PlayerState } from '../shared/ipc'
 import type { Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
@@ -14,6 +14,7 @@ import { skipLog, watchAds } from './ads'
 import { audio, AudioEngine } from './audio'
 import { setupChime } from './chime'
 import { setupKeys } from './keys'
+import { forceFlagsInPage, NEW_PLAYER_FLAGS } from './player-layout'
 import { mountOverlay, shadowRoots } from './overlay/mount'
 import { readPlayer, videoElement } from './page'
 import { getState, initState, receiveSettings, setState, subscribe, updateSettings } from './store'
@@ -159,7 +160,21 @@ async function start(): Promise<void> {
   else onDom()
 }
 
+/**
+ * The new player for everyone (Settings → Player layout). It has to be switched on before YouTube Music's own code
+ * reads its flags, so this asks main for the setting synchronously, before anything else.
+ */
+function forceNewPlayer(): void {
+  try {
+    if (ipcRenderer.sendSync(IPC.playerLayout) !== 'new') return
+    contextBridge.executeInMainWorld({ func: forceFlagsInPage, args: [NEW_PLAYER_FLAGS] })
+  } catch (err) {
+    console.warn('[YouputDesk] could not set the player layout', err)
+  }
+}
+
 if (location.hostname === 'music.youtube.com') {
+  forceNewPlayer()
   start()
   // Debug handle for DevTools (select the "Electron Isolated Context"). Lives only in this
   // isolated world, so YouTube's page scripts can't see it.

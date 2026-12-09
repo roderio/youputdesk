@@ -4,6 +4,16 @@ import { defaultCloseToTray } from './platform'
 import { defaultBindings, type Bindings } from './shortcuts'
 import type { Theme } from './themes'
 
+/** Which YouTube Music player bar to use. 'auto' leaves it to YouTube Music, which gives some accounts the classic one. */
+export type PlayerLayout = 'new' | 'auto'
+export const PLAYER_LAYOUTS: readonly { id: PlayerLayout; label: string }[] = [
+  { id: 'new', label: 'New (default)' },
+  { id: 'auto', label: "YouTube Music's choice" },
+]
+
+/** A stored player layout, read defensively: anything but 'auto' means the new player. */
+export const playerLayout = (stored: unknown): PlayerLayout => (stored === 'auto' ? 'auto' : 'new')
+
 /** How we present ourselves to Google during sign-in. See main/ua.ts. */
 export type Identity = 'native' | 'chrome' | 'firefox'
 
@@ -32,6 +42,8 @@ export type Settings = {
   ui: {
     /** Turns off blur, the visualizer and all transitions. */
     performanceMode: boolean
+    /** YouTube Music's player bar: the new one (controls in the middle) for everyone, or whichever YouTube Music gives this account. */
+    playerLayout: PlayerLayout
   }
   shortcuts: Bindings
   notifications: { ads: boolean; trackChange: boolean }
@@ -104,7 +116,7 @@ export const DEFAULT_SETTINGS: Settings = {
   auth: { identity: 'native' },
   eq: { enabled: false, preamp: 0, bands: BANDS.map(() => 0), bass: 0, normalize: false, custom: {} },
   theme: { id: 'original', custom: [], artBackground: false },
-  ui: { performanceMode: false },
+  ui: { performanceMode: false, playerLayout: 'new' },
   shortcuts: defaultBindings(),
   notifications: { ads: true, trackChange: false },
   discord: { enabled: false, showWhenPaused: false },

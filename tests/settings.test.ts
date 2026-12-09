@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { matchPreset, PRESETS } from '../src/shared/eq'
-import { allows, DEFAULT_SETTINGS, needsUnisonQuestion, PAGE_WRITABLE, privacyChoices, withDefaults, type Settings } from '../src/shared/settings'
+import { allows, DEFAULT_SETTINGS, needsUnisonQuestion, PAGE_WRITABLE, PLAYER_LAYOUTS, playerLayout, privacyChoices, withDefaults, type Settings } from '../src/shared/settings'
 import { defaultCloseToTray } from '../src/shared/platform'
 
 describe('withDefaults', () => {
@@ -114,5 +114,27 @@ describe('Listening Rooms settings', () => {
   it('queueIncludesPicks defaults to false', () => {
     expect(DEFAULT_SETTINGS.room.queueIncludesPicks).toBe(false)
     expect(withDefaults(DEFAULT_SETTINGS, { room: { name: 'Sam' } }).room).toEqual({ name: 'Sam', queueIncludesPicks: false })
+  })
+})
+
+describe('player layout', () => {
+  it('gives everyone the new player by default, including people upgrading', () => {
+    expect(DEFAULT_SETTINGS.ui.playerLayout).toBe('new')
+    expect(withDefaults(DEFAULT_SETTINGS, { ui: { performanceMode: true } }).ui).toEqual({ performanceMode: true, playerLayout: 'new' })
+  })
+  it("keeps YouTube Music's choice for people who picked it", () => {
+    expect(withDefaults(DEFAULT_SETTINGS, { ui: { performanceMode: false, playerLayout: 'auto' } }).ui.playerLayout).toBe('auto')
+  })
+  it('lists both layouts, New first', () => {
+    expect(PLAYER_LAYOUTS.map((l) => l.id)).toEqual(['new', 'auto'])
+  })
+})
+
+describe('playerLayout', () => {
+  it("reads a stored layout defensively: only 'auto' means YouTube Music's choice", () => {
+    expect(playerLayout('auto')).toBe('auto')
+    expect(playerLayout('new')).toBe('new')
+    expect(playerLayout(undefined)).toBe('new')
+    expect(playerLayout('classic')).toBe('new')
   })
 })
