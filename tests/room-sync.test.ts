@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { join, newRoom, setMode } from '../src/shared/room/members'
 import { adStart, loaded, playNow, seek } from '../src/shared/room/playback'
 import { viewFor } from '../src/shared/room/protocol'
-import { pageStartBegins, syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
+import { pageStartBegins, startedOwn, syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
 import type { Result, Room } from '../src/shared/room/types'
 
 const T = 1_000_000
@@ -147,5 +147,27 @@ describe('pageStartBegins', () => {
 
   it('ignores a click that left the room song playing', () => {
     expect(pageStartBegins({ ...base, playerVideo: VID })).toBe(false)
+  })
+})
+
+describe('startedOwn', () => {
+  const base = { away: 'paused' as const, prevVideo: VID, nowVideo: 'other-vid-1', roomVideo: VID }
+
+  it('is true when you paused on your own and the player moved to another song', () => {
+    expect(startedOwn(base)).toBe(true)
+  })
+
+  it('is false while the player stays where it was, even when the room has moved on', () => {
+    expect(startedOwn({ ...base, nowVideo: VID, roomVideo: 'next-vid-xx' })).toBe(false)
+  })
+
+  it('is false when the player lands on the room song, or has nothing yet', () => {
+    expect(startedOwn({ ...base, prevVideo: 'other-vid-1', nowVideo: VID })).toBe(false)
+    expect(startedOwn({ ...base, nowVideo: null })).toBe(false)
+  })
+
+  it('is false unless you paused on your own', () => {
+    expect(startedOwn({ ...base, away: null })).toBe(false)
+    expect(startedOwn({ ...base, away: 'own' })).toBe(false)
   })
 })

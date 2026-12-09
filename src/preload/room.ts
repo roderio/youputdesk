@@ -42,6 +42,7 @@ const ERRORS: Record<string, string> = {
   full: 'This room is full (10 people).',
   banned: "You can't rejoin this room.",
   'not-allowed': "You can't do that in this room.",
+  'queue-full': "The room's queue is full (200 songs).",
   'bad-input': "Something went wrong. Try again.",
   stale: '',
   'unknown-member': '',

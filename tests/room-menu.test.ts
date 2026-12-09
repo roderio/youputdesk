@@ -57,7 +57,7 @@ function setup(opts: { target?: MenuTarget | null; inRoom?: boolean; progress?: 
   }
   const labels = () => [...container.querySelectorAll('tp-yt-paper-listbox > *')].map((e) => e.textContent!.trim())
   const item = (label: string) => [...container.querySelectorAll<HTMLElement>('tp-yt-paper-listbox > *')].find((e) => e.textContent!.trim() === label)!
-  return { container, add, closeMenu, open, labels, item, stop }
+  return { container, add, closeMenu, open, labels, item, stop, opts }
 }
 
 describe('the room item in YouTube Music menus', () => {
@@ -70,6 +70,24 @@ describe('the room item in YouTube Music menus', () => {
     expect(t.add).toHaveBeenCalledWith({ videoId: 'abcdefghijk' }, { again: false })
     expect(t.closeMenu).toHaveBeenCalledTimes(1)
     expect(t.labels()).toEqual(['Play next', 'Add to queue'])
+  })
+
+  it('re-reads the target when the open menu is moved to another row', async () => {
+    const t = setup({ target: { videoId: 'aaaaaaaaaaa' } })
+    const dropdown = await t.open()
+    t.opts.target = { videoId: 'bbbbbbbbbbb' }
+    dropdown.style.top = '300px'
+    await settle()
+    t.item('Add to room queue').click()
+    expect(t.add).toHaveBeenCalledWith({ videoId: 'bbbbbbbbbbb' }, { again: false })
+  })
+
+  it('adds what the menu is for at click time', async () => {
+    const t = setup({ target: { videoId: 'aaaaaaaaaaa' } })
+    await t.open()
+    t.opts.target = { videoId: 'ccccccccccc' }
+    t.item('Add to room queue').click()
+    expect(t.add).toHaveBeenCalledWith({ videoId: 'ccccccccccc' }, { again: false })
   })
 
   it('offers next 50 and first 50 again for a playlist with progress', async () => {

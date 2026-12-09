@@ -55,7 +55,7 @@ describe('gate', () => {
     })
 
     it('blocks skipping, going back and seeking, saying why', () => {
-      expect(gate('next', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host can skip in this room' })
+      expect(gate('next', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host and officers can skip in this room' })
       expect(gate('previous', 0, member())).toEqual({ do: 'blocked', notice: 'Only the host can go back in this room' })
       expect(gate('seekBy', 10, member())).toEqual({ do: 'blocked', notice: 'Only the host can seek in this room' })
       expect(gate('seekTo', 10, member())).toEqual({ do: 'blocked', notice: 'Only the host can seek in this room' })

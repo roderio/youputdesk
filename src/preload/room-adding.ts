@@ -9,6 +9,7 @@ import { parsePlaylistPage, parseSong } from '../shared/room/ytm'
 import { SEL } from '../shared/selectors'
 import { closeMenu, readMenuTarget, type SongTarget } from './page'
 import { getNote, inRoom, sendAdd, sendRoom, setNote } from './room'
+import { clearSongClick } from './room-controls'
 import { watchMenus, type MenuHooks } from './room-menu'
 import { getState, subscribe, toast } from './store'
 import { fetchPlaylistPage, fetchSong } from './ytm-api'
@@ -116,6 +117,8 @@ const menuHooks: MenuHooks = {
   inRoom,
   hasProgress: async (playlistId) => ((await getNote<Progress>(`list:${playlistId}`))?.from ?? 0) > 0,
   add: (target, opts) => {
+    // Our own item's click (and the menu opener before it) isn't a song click: the add may start a silent room's song.
+    clearSongClick()
     if (target.videoId) void addSong(target.videoId)
     else if (target.playlistId) void addPlaylist(target.playlistId, opts)
   },

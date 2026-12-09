@@ -68,7 +68,6 @@ export function watchMenus(container: Element, hooks: MenuHooks): () => void {
   /** Bumped whenever our items go, so an add still waiting on hasProgress doesn't land in a closed menu. */
   let gen = 0
   let timer: ReturnType<typeof setTimeout> | undefined
-  let reread = false
   let opener: { el: Element; at: number } | null = null
 
   const style = document.createElement('style')
@@ -113,14 +112,14 @@ export function watchMenus(container: Element, hooks: MenuHooks): () => void {
     return el
   }
 
-  const refresh = async (force: boolean) => {
+  const refresh = async () => {
     const popup = [...container.querySelectorAll(SEL.menuPopup)].find(isOpen)
     const list = popup?.querySelector(SEL.menuList)
     if (!popup || !list || !hooks.inRoom()) {
       if (shown) removeItems()
       return
     }
-    if (shown?.popup === popup && !force) return
+    // Read every time: a menu reused for another row changes only its position, and the key check stops needless redraws.
     const target = hooks.readTarget(popup)
     const key = target ? `${target.videoId ?? ''}|${target.playlistId ?? ''}` : ''
     if (shown?.popup === popup && shown.key === key) return
@@ -132,9 +131,12 @@ export function watchMenus(container: Element, hooks: MenuHooks): () => void {
     const progress = target.playlistId ? await hooks.hasProgress(target.playlistId).catch(() => false) : false
     if (g !== gen || !isOpen(popup)) return
     const run = (again: boolean) => () => {
+      // The menu's target as it is now, not as it was when the item was drawn.
+      const now = hooks.readTarget(popup)
       removeItems()
       hooks.closeMenu(popup)
-      hooks.add(target, { again, ...(title ? { title } : {}) })
+      if (!now) return
+      hooks.add(now, { again, ...(title ? { title } : {}) })
     }
     const items = progress
       ? [item('Add the next 50', ICONS.people, run(false)), item('Add the first 50 again', ICONS.again, run(true))]
@@ -143,21 +145,18 @@ export function watchMenus(container: Element, hooks: MenuHooks): () => void {
   }
 
   // After the mutation's task: YouTube Music fills the menu's items in a microtask of its own.
-  const schedule = (force: boolean) => {
-    reread ||= force
+  const schedule = () => {
     if (timer !== undefined) return
     timer = setTimeout(() => {
       timer = undefined
-      const f = reread
-      reread = false
-      void refresh(f)
+      void refresh()
     }, 0)
   }
 
   const observer = new MutationObserver((records) => {
     // Our own items coming and going isn't a new menu.
     const menuChanged = records.some((r) => r.type === 'childList' && ![...r.addedNodes, ...r.removedNodes].every(ours))
-    if (menuChanged || records.some((r) => r.type === 'attributes')) schedule(menuChanged)
+    if (menuChanged || records.some((r) => r.type === 'attributes')) schedule()
   })
   observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-hidden', 'style'] })
 

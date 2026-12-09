@@ -127,7 +127,10 @@ export function parsePlaylistPage(json: unknown): PlaylistPage | null {
     const it = row(c)
     if (it) items.push(it)
   }
-  return { title: first ? headerTitle(json) : null, items, continuation: continuationOf(contents, shelf) }
+  const continuation = continuationOf(contents, shelf)
+  // Rows on the first page and none of them songs: YouTube Music's layout moved, not an empty playlist.
+  if (first && contents.length > 0 && items.length === 0 && !continuation) return null
+  return { title: first ? headerTitle(json) : null, items, continuation }
 }
 
 /** A song from a `player` response for its videoId; null for a live stream or anything unrecognised. */

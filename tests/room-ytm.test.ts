@@ -91,6 +91,18 @@ describe('parsePlaylistPage', () => {
     }
   })
 
+  it('is null when the first page has rows but none of them parse', () => {
+    const page = fixture('playlist-page.json')
+    shelfOf(page).contents = [{ musicResponsiveListItemRenderer: {} }, { musicResponsiveListItemRenderer: {} }]
+    expect(parsePlaylistPage(page)).toBeNull()
+  })
+
+  it('still reads an empty playlist as no songs', () => {
+    const page = fixture('playlist-page.json')
+    shelfOf(page).contents = []
+    expect(parsePlaylistPage(page)?.items).toEqual([])
+  })
+
   it("returns null for a response it doesn't recognise", () => {
     for (const odd of [null, undefined, 'x', 42, [], {}, { contents: {} }, { contents: { twoColumnBrowseResultsRenderer: {} } }, { onResponseReceivedActions: 'x' }]) {
       expect(parsePlaylistPage(odd)).toBeNull()

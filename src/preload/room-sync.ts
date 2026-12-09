@@ -9,7 +9,7 @@ import type { PlayerState } from '../shared/ipc'
 import type { RoomView } from '../shared/room/protocol'
 import type { NewItem } from '../shared/room/types'
 import { positionAt } from '../shared/room/playback'
-import { pageStartBegins, syncStep, type SyncLocal } from '../shared/room/sync'
+import { pageStartBegins, startedOwn, syncStep, type SyncLocal } from '../shared/room/sync'
 import { fillerId } from '../shared/room/ui'
 import { adReport, adSkipState, type AdNow, type AdReported } from '../shared/room/wait'
 import { readAdInfo } from './ads'
@@ -186,6 +186,13 @@ function noticeUser(m: Memory, player: PlayerState | null, view: RoomView): bool
   const prev = m.last
   m.last = local && player ? { ...local, at: Date.now(), duration: player.duration, seq: pb.seq } : null
   if (prev?.ad || local?.ad) m.adSeenAt = Date.now()
+  // Playing something else after a personal pause puts you on your own, so the next Play is yours too.
+  if (prev && local && !prev.ad && !local.ad &&
+    startedOwn({ away: getState().room.away, prevVideo: prev.videoId, nowVideo: local.videoId, roomVideo: pb.item?.videoId ?? null })) {
+    log(`own: ${brief(prev)} -> ${brief(local)}`)
+    setAway('own')
+    return false
+  }
   if (!prev || !local || Date.now() - m.adSeenAt < AFTER_AD_MS || !pb.item || prev.seq !== pb.seq) return false
   // YouTube Music pauses, resumes and moves on by itself now and then; only a change right after the person did
   // something (a key, a click, a media key) is theirs.

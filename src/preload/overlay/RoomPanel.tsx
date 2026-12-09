@@ -265,7 +265,7 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
               {MODES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </select>
           </Row>
-          <Row icon="play" title="Everyone can control" hint="Off: only you play, pause, skip and reorder. Everyone can always add songs">
+          <Row icon="play" title="Everyone can control" hint="Off: only you play, pause and reorder, and officers can skip. Everyone can always add songs">
             <Switch checked={view.everyoneControls} label="Everyone can control" onChange={(on) => sendRoom({ t: 'setEveryoneControls', on })} />
           </Row>
           <Row icon="people" title="Let members vote" hint="Members who can't skip or go on without someone can vote to. It passes with more than half of them, and at least 2">

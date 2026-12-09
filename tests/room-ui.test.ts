@@ -4,7 +4,7 @@ import { disconnect, join, newRoom, setEveryoneControls, setMode, setRole, setVo
 import { add, playNow, setSolo } from '../src/shared/room/playback'
 import { viewFor, type RoomView } from '../src/shared/room/protocol'
 import type { Result, Room } from '../src/shared/room/types'
-import { canAddCurrent, fillerId, memberActions, rowActions, skipVote } from '../src/shared/room/ui'
+import { canAddCurrent, continueVote, fillerId, memberActions, rowActions, skipVote } from '../src/shared/room/ui'
 
 const ok = (r: Result): Room => {
   if (!r.ok) throw new Error(r.error)
@@ -112,6 +112,26 @@ describe('skipVote', () => {
     const r = voting()
     expect(skipVote(v(ok(setEveryoneControls(r, 'h', true)), 'm1'), 'm1')).toBeNull()
     expect(skipVote(v({ ...r, playback: { ...r.playback, item: null } }, 'm1'), 'm1')).toBeNull()
+  })
+})
+
+describe('a vote nobody can win', () => {
+  /** Host h and one member m, song playing. */
+  function pair(): Room {
+    let r = ok(setMode(newRoom('r', { id: 'h', name: 'H' }, 0), 'h', 'public'))
+    r = ok(join(r, { id: 'm', name: 'M' }, 1))
+    return ok(playNow(r, 'h', song(1), 'u1', 0))
+  }
+
+  it('shows a lone member no skip button', () => {
+    expect(skipVote(v(pair(), 'm'), 'm')).toBeNull()
+  })
+
+  it('shows a lone voter no go-on button', () => {
+    const r = ok(setMode(newRoom('r', { id: 'h', name: 'H' }, 0), 'h', 'public'))
+    const two = ok(join(ok(join(r, { id: 'a', name: 'A' }, 1)), { id: 'b', name: 'B' }, 2))
+    const stuck = { ...two, members: two.members.map((m) => (m.id === 'b' ? { ...m, connected: false, disconnectedAt: 5 } : m)) }
+    expect(continueVote(v(stuck, 'a'), 'a', 'b')).toBeNull()
   })
 })
 

@@ -43,7 +43,7 @@ export type GateResult =
   | { do: 'blocked'; notice: string }
 
 const NOTICE: Record<Exclude<GateCmd, 'playPause'>, string> = {
-  next: 'Only the host can skip in this room',
+  next: 'Only the host and officers can skip in this room',
   previous: 'Only the host can go back in this room',
   seekBy: 'Only the host can seek in this room',
   seekTo: 'Only the host can seek in this room',

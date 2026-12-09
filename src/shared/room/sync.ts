@@ -80,6 +80,11 @@ export interface PageStartInput {
   ad: boolean
 }
 
+/** After a personal pause, whether the player has since moved to a song of its own: from then on you're on your own. */
+export function startedOwn(i: { away: Away; prevVideo: string | null; nowVideo: string | null; roomVideo: string | null }): boolean {
+  return i.away === 'paused' && i.nowVideo !== null && i.nowVideo !== i.prevVideo && i.nowVideo !== i.roomVideo
+}
+
 /**
  * Whether the person just started a song from the page: a recent click, then the player moved off the room's song,
  * went blank while loading another, or began an ad that YouTube Music plays before the clicked song.

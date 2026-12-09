@@ -103,7 +103,7 @@ const SONG_STARTERS = [
 const LOCKED_CLASS = 'youputdesk-room-locked'
 /** The next button's own: officers can skip without control. */
 const SKIP_LOCKED_CLASS = 'youputdesk-room-skip-locked'
-const SKIP_TIP: [string, string] = ['ytmusic-player-bar .next-button', 'Only the host can skip in this room']
+const SKIP_TIP: [string, string] = ['ytmusic-player-bar .next-button', 'Only the host and officers can skip in this room']
 const LOCKED_TIP: [string, string][] = [
   ['ytmusic-player-bar .previous-button', 'Only the host can go back in this room'],
   ['ytmusic-player-bar .rewind-button', 'Only the host can seek in this room'],
