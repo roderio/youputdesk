@@ -52,7 +52,7 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 
 | English | tr | ckb | ar |
 |---|---|---|---|
-| Equalizer | Ekolayzer | یەکسانکەر | معادل الصوت |
+| Equalizer | Ekolayzer | ئیکوالایزەر | معادل الصوت |
 | Lyrics | Sözler | دەقی گۆرانی | الكلمات |
 | Room | Oda | ژوور | الغرفة |
 | Listening Rooms / listening room | Dinleme Odaları / dinleme odası | ژوورەکانی گوێگرتن / ژووری گوێگرتن | غرف الاستماع / غرفة استماع |
@@ -116,7 +116,7 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 | Vote to skip (3 of 5) | Atlamak için oy ver (3/5); counts as `n/max` | دەنگدان بۆ تێپەڕاندن (3 لە 5); counts as `n لە max` | التصويت للتخطي (3 من 5); counts as `n من max` |
 | host | oda sahibi | خانەخوێ | مضيف (role badge, `room.roles`); in sentences المضيف |
 | officer | yetkili | بەرپرس | مشرف (role badge, indefinite like مضيف); plural المشرفون / المشرفين in sentences |
-| Make officer / Remove officer | Yetkili yap / Yetkisini al | کردن بە بەرپرس / لابردن لە بەرپرسی | تعيينه مشرفًا / إلغاء الإشراف |
+| Make officer / Remove officer | Yetkili yap / Yetkisini al | کردن بە بەرپرس / لابردن لە بەرپرسی | تعيين مشرفًا / إلغاء الإشراف |
 | listen on your own | kendi başınıza dinlemek | بە تەنیا گوێگرتن | الاستماع بمفردك |
 | added by X | `ekleyen: X`; you = `ekleyen: siz` | `X زیادی کردووە`; by you = `تۆ زیادت کردووە` | `أضافها X`; by you = `أضفتها أنت` |
 | submitted by X | `gönderen: X` | n/a | n/a |
@@ -131,7 +131,7 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 | player | oynatıcı | لێدەر | المشغّل |
 | controls (player buttons) | kontroller | دوگمەکان | أزرار التحكم |
 | button | düğme | دوگمە | زر |
-| Repeat one / Repeat all / Repeat off | Birini tekrarla / Tümünü tekrarla / Tekrar kapalı | دووبارەکردنەوەی یەک / دووبارەکردنەوەی هەموو / دووبارەکردنەوە کوژاوە | تكرار أغنية واحدة / تكرار الكل / التكرار متوقف |
+| Repeat one / Repeat all / Repeat off | Birini tekrarla / Tümünü tekrarla / Tekrar kapalı | دووبارەکردنەوەی یەک / دووبارەکردنەوەی هەموویان / دووبارەکردنەوە کوژاوە | تكرار أغنية واحدة / تكرار الكل / التكرار متوقف |
 | Shuffle | Karıştır | تێکەڵکردن | ترتيب عشوائي |
 | skip (a song or an ad) | atla | تێپەڕاندن; imperative تێیپەڕێنە | تخطي |
 | ad | reklam | ڕیکلام | إعلان |
@@ -154,8 +154,8 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 | Turn on (button) / turn off (a feature) | Aç / kapat | هەڵکردن / کوژاندنەوە | تفعيل / إيقاف |
 | click / press | tıklayın / basın | کرتە بکە; press = `دابگرە` | انقر / اضغط |
 | right-click / double-click | n/a | `کرتەی ڕاست بکە` / `دوو کرتە بکە` | انقر بزر الماوس الأيمن / انقر نقرًا مزدوجًا |
-| pointer (mouse) | imleç | ماوس | المؤشر |
-| scroll | kaymak | سکڕۆڵ کردن | التمرير |
+| pointer (on screen) | imleç | نیشاندەر (ماوس is the device) | المؤشر |
+| scroll | kaydırmak (kaymak is something slipping on its own) | سکڕۆڵکردن, one word | التمرير |
 | database | veritabanı | بنکەدراوە | قاعدة بيانات |
 | distros (Linux) | dağıtımlar | دیسترۆ | التوزيعات |
 | beta | beta | قۆناغی تاقیکردنەوە | تجريبي |
@@ -205,12 +205,12 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 | minimised | küçültülmüş | n/a | n/a |
 | Skip-ad chime | Reklam atlama sesi | n/a | n/a |
 
-## Sorani terms to have reviewed
+## Sorani terms a native reader confirmed
 
-- یەکسانکەر for Equalizer: a Kurdish calque. ئیکوالایزەر may be more familiar.
-- پێگەیشتنەوە for the Catch up button.
+- ئیکوالایزەر for Equalizer: the word people actually use.
+- پێگەیشتنەوە for the Catch up button. هاوکاتبوونەوە also works if it ever reads unclear.
 - لێدەر for player, and لێدان for Playback.
-- سکڕۆڵ (scroll) and مێنیو (menu): loans, kept because no natural Kurdish app word is known.
-- سینیی سیستەم for the tray.
+- سکڕۆڵ (scroll) and مێنیو (menu): everyday loans.
+- سینیی سیستەم for the tray. گۆشەی سیستەم reads smoother, if wanted.
 - دیسترۆ for Linux distros.
 - پاشبنەما for background, rather than the loan باکگراوند.

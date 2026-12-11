@@ -65,7 +65,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         text: {
           en: 'With the new player, Repeat one no longer shows as Repeat all, and Skip silence now starts the song again instead of moving on to the next one.',
           tr: 'Yeni oynatıcıda “Birini tekrarla” artık “Tümünü tekrarla” olarak görünmüyor; “Sondaki sessizliği atla” da sonraki şarkıya geçmek yerine şarkıyı baştan başlatıyor.',
-          ckb: 'لە لێدەرە نوێیەکەدا، «دووبارەکردنەوەی یەک» چیتر وەک «دووبارەکردنەوەی هەموو» دەرناکەوێت، و «تێپەڕاندنی بێدەنگیی کۆتایی» ئێستا گۆرانییەکە لە سەرەتاوە لێدەداتەوە، نەک گۆرانیی دواتر.',
+          ckb: 'لە لێدەرە نوێیەکەدا، «دووبارەکردنەوەی یەک» چیتر وەک «دووبارەکردنەوەی هەموویان» دەرناکەوێت، و «تێپەڕاندنی بێدەنگیی کۆتایی» ئێستا گۆرانییەکە لە سەرەتاوە لێدەداتەوە، نەک گۆرانیی دواتر.',
           ar: 'في المشغّل الجديد، لم يعد «تكرار أغنية واحدة» يظهر كأنه «تكرار الكل»، وصار «تخطي الصمت في النهاية» يعيد الأغنية من بدايتها بدلًا من الانتقال إلى التالية.',
         },
       },
@@ -163,7 +163,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         },
         text: {
           en: 'Playlists and other long pages scroll smoothly again, and panels stay quick on them. YouTube Music kept hidden loading spinners turning, which made the page redraw all the time; YouputDesk now pauses them while they’re out of sight.',
-          tr: 'Çalma listeleri ve diğer uzun sayfalar yine akıcı kayıyor, paneller de bu sayfalarda hızlı kalıyor. YouTube Music gizli yükleme simgelerini döndürüp duruyordu ve sayfa sürekli yeniden çiziliyordu; YouputDesk artık bunları görünmezken durduruyor.',
+          tr: 'Çalma listeleri ve diğer uzun sayfalar yine akıcı kaydırılıyor, paneller de bu sayfalarda hızlı kalıyor. YouTube Music gizli yükleme simgelerini döndürüp duruyordu ve sayfa sürekli yeniden çiziliyordu; YouputDesk artık bunları görünmezken durduruyor.',
           ckb: 'لیستی گۆرانی و پەڕە درێژەکانی تر دیسان بە نەرمی سکڕۆڵ دەکرێن، و پانێڵەکانیش لەسەریان خێرا دەمێننەوە. YouTube Music نیشانە شاراوەکانی بارکردنی هەر دەسووڕاند، ئەمەش وای دەکرد پەڕەکە بەردەوام دووبارە بکێشرێتەوە؛ ئێستا YouputDesk کاتێک دیار نین ڕایاندەگرێت.',
           ar: 'عادت قوائم التشغيل والصفحات الطويلة الأخرى إلى التمرير بسلاسة، وتبقى اللوحات سريعة فيها. كان YouTube Music يُبقي مؤشرات التحميل المخفية تدور، فيُعاد رسم الصفحة باستمرار؛ والآن يوقفها YouputDesk ما دامت غير ظاهرة.',
         },
@@ -291,7 +291,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         text: {
           en: 'Sections rise in as a page opens, covers lift under the pointer, and buttons give a little when pressed. Performance mode and Reduce motion turn it off.',
           tr: 'Sayfa açılırken bölümler yukarı kayarak belirir, kapaklar imlecin altında hafifçe kalkar, düğmeler basılınca hafifçe içeri gömülür. “Performans modu” ve “Hareketi azalt” bunu kapatır.',
-          ckb: 'کاتێک پەڕەیەک دەکرێتەوە بەشەکان بەرز دەبنەوە، بەرگەکان لە ژێر ماوسدا کەمێک هەڵدەستن، و دوگمەکان کە دادەگیرێن کەمێک دەچنە ناوەوە. «دۆخی کارایی» و «کەمکردنەوەی جووڵە» دەیکوژێننەوە.',
+          ckb: 'کاتێک پەڕەیەک دەکرێتەوە بەشەکان بەرز دەبنەوە، بەرگەکان لە ژێر نیشاندەردا کەمێک هەڵدەستن، و دوگمەکان کە دادەگیرێن کەمێک دەچنە ناوەوە. «دۆخی کارایی» و «کەمکردنەوەی جووڵە» دەیکوژێننەوە.',
           ar: 'تظهر الأقسام صاعدةً عند فتح الصفحة، وترتفع الأغلفة تحت المؤشر، وتغوص الأزرار قليلًا عند النقر عليها. ويوقفها «وضع الأداء» و«تقليل الحركة».',
         },
       },

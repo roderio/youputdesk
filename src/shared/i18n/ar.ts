@@ -499,7 +499,7 @@ export const ar: Messages = {
       inAd: 'في إعلان',
       you: (name: string) => `${name} (أنت)`,
       options: (name: string) => `خيارات ${name}`,
-      makeOfficer: 'تعيينه مشرفًا',
+      makeOfficer: 'تعيين مشرفًا',
       removeOfficer: 'إلغاء الإشراف',
       kick: 'إزالة من الغرفة',
     },
