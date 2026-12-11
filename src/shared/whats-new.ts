@@ -36,6 +36,27 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.7.0',
+    items: [
+      {
+        icon: 'globe',
+        title: {
+          en: 'YouputDesk in your language',
+          tr: 'YouputDesk kendi dilinizde',
+          ckb: 'YouputDesk بە زمانی خۆت',
+          ar: 'YouputDesk بلغتك',
+        },
+        text: {
+          en: 'YouputDesk’s own panels, menus and messages now also come in Turkish, Kurdish (Sorani) and Arabic, and Kurdish and Arabic read right to left. It follows YouTube Music’s language unless you pick one in Settings → Language.',
+          tr: 'YouputDesk’in kendi panelleri, menüleri ve mesajları artık Türkçe, Kürtçe (Sorani) ve Arapça da var; Kürtçe ve Arapça sağdan sola okunuyor. Ayarlar → Dil bölümünden bir dil seçmezseniz YouTube Music’in dilini kullanır.',
+          ckb: 'پانێڵ و مێنیو و پەیامەکانی YouputDesk ئێستا بە تورکی، کوردی (سۆرانی) و عەرەبیش هەن، و کوردی و عەرەبی لە ڕاستەوە بۆ چەپ دەخوێنرێنەوە. ئەگەر لە ڕێکخستنەکان ← زمان زمانێک هەڵنەبژێریت، زمانی YouTube Music بەکاردێت.',
+          ar: 'أصبحت لوحات YouputDesk وقوائمه ورسائله متوفرة أيضًا بالتركية والكردية (السورانية) والعربية، وتُقرأ الكردية والعربية من اليمين إلى اليسار. يتبع YouputDesk لغة YouTube Music ما لم تختر لغة من الإعدادات ← اللغة.',
+        },
+        panel: 'settings',
+      },
+    ],
+  },
+  {
     version: '0.6.1',
     items: [
       {
