@@ -1,4 +1,6 @@
 /** What the room's ad-waiting banner says: one line per member the room is waiting on. Pure. */
+import type { Messages } from '../i18n'
+import { en } from '../i18n/en'
 import { mayContinueWithout } from './playback'
 import type { RoomView } from './protocol'
 import { continueVote, type VoteState } from './ui'
@@ -6,6 +8,7 @@ import { continueVote, type VoteState } from './ui'
 export interface WaitLine {
   /** The member in the ad. */
   id: string
+  /** The banner line. */
   text: string
   /** Whether you may press "Continue without <name>" for them. */
   canContinue: boolean
@@ -15,18 +18,30 @@ export interface WaitLine {
 
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
+/** The members the room is waiting on, in the order the banner lists them. */
+const waitingOn = (view: RoomView) => view.members.filter((m) => m.connected && !m.continuedWithout && !m.solo && m.ad !== null)
+
+/**
+ * What a screen reader says as a wait starts: about the first line of the banner, built from the same members, so
+ * nobody has to read it back out of the displayed text (which is in whatever language the person uses). '' when
+ * nobody's waited on.
+ */
+export function waitSpoken(view: RoomView, you: string, t: Messages['room'] = en.room): string {
+  const first = waitingOn(view)[0]
+  return !first ? '' : first.id === you ? t.wait.own : t.wait.spoken(first.name)
+}
+
 /** `serverNow` is relay time, so the countdown runs from when the member's app reported the ad. */
-export function waitLines(view: RoomView, you: string, serverNow: number): WaitLine[] {
-  return view.members
-    .filter((m) => m.connected && !m.continuedWithout && !m.solo && m.ad !== null)
+export function waitLines(view: RoomView, you: string, serverNow: number, t: Messages['room'] = en.room): WaitLine[] {
+  return waitingOn(view)
     .map((m) => {
-      if (m.id === you) return { id: m.id, text: "Everyone's waiting for your ad", canContinue: false, vote: null }
+      if (m.id === you) return { id: m.id, text: t.wait.own, canContinue: false, vote: null }
       const ad = m.ad!
       const elapsed = Math.max(0, serverNow - ad.reportedAt) / 1000
       const left = Math.ceil(Math.max(0, ad.timeLeft - elapsed))
       const skipIn = ad.skippableIn === null ? null : Math.ceil(ad.skippableIn - elapsed)
-      const skip = ad.skippable || (skipIn !== null && skipIn <= 0) ? 'skippable now' : skipIn !== null ? `skippable in ${skipIn}s` : "can't be skipped"
-      return { id: m.id, text: `Waiting for ${m.name}'s ad · ${clock(left)} · ${skip}`, canContinue: mayContinueWithout(view, you, m.id), vote: continueVote(view, you, m.id) }
+      const skip = ad.skippable || (skipIn !== null && skipIn <= 0) ? t.wait.skippableNow : skipIn !== null ? t.wait.skippableIn(skipIn) : t.wait.noSkip
+      return { id: m.id, text: t.wait.line(m.name, clock(left), skip), canContinue: mayContinueWithout(view, you, m.id), vote: continueVote(view, you, m.id) }
     })
 }
 

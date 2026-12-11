@@ -1,4 +1,6 @@
 /** What the Discord status shows while in a listening room. */
+import type { Messages } from '../i18n'
+import { en } from '../i18n/en'
 import { inviteUrl } from './links'
 import type { JoinMode, QueueItem } from './types'
 
@@ -11,10 +13,10 @@ export interface PresenceButton {
  * Invite-only rooms keep the usual single button: anyone who can see the profile would get the link. Accepted and public
  * rooms lead with Join room. The status link never carries the invite key.
  */
-export function presenceButtons(room: { roomId: string; mode: JoinMode } | null, videoId: string): PresenceButton[] {
-  const listen = { label: 'Listen on YouTube Music', url: `https://music.youtube.com/watch?v=${videoId}` }
+export function presenceButtons(room: { roomId: string; mode: JoinMode } | null, videoId: string, t: Messages['room'] = en.room): PresenceButton[] {
+  const listen = { label: t.presence.listen, url: `https://music.youtube.com/watch?v=${videoId}` }
   if (!room || room.mode === 'invite') return [listen]
-  return [{ label: 'Join room', url: inviteUrl(room.roomId) }, listen]
+  return [{ label: t.presence.join, url: inviteUrl(room.roomId) }, listen]
 }
 
 /** In a room the status stays up through pauses and ads, so the Join button doesn't keep vanishing. */

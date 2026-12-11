@@ -1,4 +1,6 @@
 /** What the Room tab offers each person, worked out from their view of the room. */
+import type { Messages } from '../i18n'
+import { en } from '../i18n/en'
 import type { PlayerState } from '../ipc'
 import { can, findMember } from './members'
 import { continueVoters, needed, skipVoters } from './votes'
@@ -31,11 +33,11 @@ export function memberActions(view: RoomView, you: string, target: string): Memb
 const VIDEO_ID = /^[\w-]{11}$/
 
 /** Whether "Add the song that's playing" can add it, and why not. */
-export function canAddCurrent(player: PlayerState | null): { ok: true } | { ok: false; reason: string } {
-  if (!player || !player.videoId) return { ok: false, reason: 'Play a song first' }
-  if (player.ad) return { ok: false, reason: 'Wait for the ad to finish' }
-  if (!VIDEO_ID.test(player.videoId)) return { ok: false, reason: "This can't be added to a room" }
-  if (!(player.duration > 0)) return { ok: false, reason: "Live streams can't be added to a room" }
+export function canAddCurrent(player: PlayerState | null, t: Messages['room'] = en.room): { ok: true } | { ok: false; reason: string } {
+  if (!player || !player.videoId) return { ok: false, reason: t.cantAdd.noSong }
+  if (player.ad) return { ok: false, reason: t.cantAdd.ad }
+  if (!VIDEO_ID.test(player.videoId)) return { ok: false, reason: t.cantAdd.notAddable }
+  if (!(player.duration > 0)) return { ok: false, reason: t.cantAdd.live }
   return { ok: true }
 }
 

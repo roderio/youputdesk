@@ -4,6 +4,7 @@ import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PARTITION } from '../shared/config'
 import { ctx } from './context'
+import { m } from './language'
 import { store } from './store'
 
 export async function deleteAllData(): Promise<void> {
@@ -24,12 +25,13 @@ export async function deleteAllData(): Promise<void> {
 
 /** From the App menu, which has no in-page confirmation of its own. */
 export async function confirmDeleteAllData(): Promise<void> {
+  const t = m().dialogs.deleteData
   const options: Electron.MessageBoxOptions = {
     type: 'warning',
-    title: 'Delete all my data',
-    message: 'Delete all your YouputDesk data?',
-    detail: 'This signs you out of Google and erases your settings, themes, presets and lyrics cache. YouputDesk then restarts.',
-    buttons: ['Delete everything', 'Cancel'],
+    title: t.title,
+    message: t.message,
+    detail: t.detail,
+    buttons: [t.confirm, m().common.cancel],
     defaultId: 1,
     cancelId: 1,
   }

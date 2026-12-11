@@ -5,6 +5,7 @@ import { openSignIn } from './auth'
 import { isLinux, windowIconName } from '../shared/platform'
 import { asset, ctx, isOnScreen } from './context'
 import { openExternal } from './external'
+import { m } from './language'
 import { isGoogleSignIn, isMainAllowed } from './navigation'
 import { setupOfflineScreen } from './offline'
 import { store } from './store'
@@ -87,7 +88,8 @@ export function createMainWindow(opts: { deferShow?: boolean } = {}): BrowserWin
     win.hide()
     if (!store.get('tray.trayHintShown')) {
       store.set('tray.trayHintShown', true)
-      showTrayHint('Still playing', `YouputDesk keeps playing in the tray. ${isLinux() ? "Open the tray icon's menu" : 'Right-click the tray icon'} to quit.`)
+      const t = m().tray
+      showTrayHint(t.hintTitle, isLinux() ? t.hintLinux : t.hintWindows)
     }
   })
 

@@ -11,9 +11,9 @@ import { needsUnisonQuestion } from '../../shared/settings'
 import { creditName } from '../../shared/unison'
 import { runAction } from '../actions'
 import { videoElement } from '../page'
-import { setState, updateSettings, useUi } from '../store'
+import { setState, updateSettings, useT, useUi } from '../store'
 import { Icon } from './icons'
-import { Button, IconButton } from './ui'
+import { Button, fill, IconButton } from './ui'
 
 type Status = 'idle' | 'loading' | 'rich' | 'plain' | 'instrumental' | 'none' | 'error'
 type Credit = UnisonLyrics['credit'] | 'lrclib' | null
@@ -178,7 +178,7 @@ function Words({ words, sung, cur }: { words: RichWord[]; sung: number; cur: num
   )
 }
 
-function Line({ line, i, active, bg }: { line: RichLine; i: number; active: Active; bg?: boolean }) {
+function Line({ line, i, active, bg, tip }: { line: RichLine; i: number; active: Active; bg?: boolean; tip: string }) {
   const now = i === active.line
   const cls = [
     line.words.length ? 'wt' : 'lt',
@@ -187,7 +187,7 @@ function Line({ line, i, active, bg }: { line: RichLine; i: number; active: Acti
     bg ? 'bg' : '',
   ].filter(Boolean).join(' ')
   return (
-    <p data-i={bg ? undefined : i} class={cls} onClick={() => runAction('seekTo', line.begin)} title="Jump here">
+    <p data-i={bg ? undefined : i} dir="auto" class={cls} onClick={() => runAction('seekTo', line.begin)} title={tip}>
       {line.words.length
         ? <Words words={line.words} sung={now ? (bg ? active.bgWord : active.word) : -1} cur={now ? (bg ? active.bgCur : active.cur) : -1} />
         : line.text || '♪'}
@@ -197,27 +197,21 @@ function Line({ line, i, active, bg }: { line: RichLine; i: number; active: Acti
 
 /** The credit Unison's licence asks for: Unison and the person who submitted the lyrics, both linked. */
 function CreditLine({ credit }: { credit: Credit }) {
+  const t = useT()
   if (!credit) return null
-  if (credit === 'lrclib') return <p class="credit">Lyrics from LRCLIB · click a line to jump to it</p>
+  if (credit === 'lrclib') return <p class="credit">{t.lyrics.credit.lrclib}</p>
   const name = creditName(credit.submitterName)
   const open = (kind: 'song' | 'curator', id: string) => ipcRenderer.send(IPC.openLyricsCredit, { kind, id })
-  return (
-    <p class="credit">
-      Lyrics from <button type="button" class="link" onClick={() => open('song', credit.videoId)}>Unison</button>
-      {name && (
-        <>
-          {' · submitted by '}
-          {credit.submitterKeyId
-            ? <button type="button" class="link" onClick={() => open('curator', credit.submitterKeyId)}>{name}</button>
-            : name}
-        </>
-      )}
-      {' · click a line to jump to it'}
-    </p>
-  )
+  const unison = <button type="button" class="link" onClick={() => open('song', credit.videoId)}>Unison</button>
+  if (!name) return <p class="credit">{fill(t.lyrics.credit.unison, { unison })}</p>
+  const who = credit.submitterKeyId
+    ? <button type="button" class="link" onClick={() => open('curator', credit.submitterKeyId)}>{name}</button>
+    : name
+  return <p class="credit">{fill(t.lyrics.credit.unisonBy, { unison, name: who })}</p>
 }
 
 function LyricsBody({ big }: { big?: boolean }) {
+  const t = useT()
   const online = useUi((s) => s.settings.privacy.consented && s.settings.privacy.onlineLyrics)
   const player = useUi((s) => s.player)
   const scale = useUi((s) => s.settings.lyrics.fontScale)
@@ -234,27 +228,27 @@ function LyricsBody({ big }: { big?: boolean }) {
     box.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
   }, [active.line])
 
-  if (player?.ad) return <div class="lyrics-empty"><Icon name="info" size={28} /><p>Lyrics will appear after the ad.</p></div>
-  if (!player) return <div class="lyrics-empty"><Icon name="note" size={28} /><p>Play a song to see its lyrics.</p></div>
+  if (player?.ad) return <div class="lyrics-empty"><Icon name="info" size={28} /><p>{t.lyrics.adWait}</p></div>
+  if (!player) return <div class="lyrics-empty"><Icon name="note" size={28} /><p>{t.lyrics.playSong}</p></div>
   if (status === 'idle' || status === 'loading') {
     return (
-      <div class="lyrics-skeleton" aria-label="Loading lyrics">
+      <div class="lyrics-skeleton" aria-label={t.lyrics.loading}>
         {[72, 55, 80, 64, 48, 70].map((w, i) => <span key={i} style={{ width: `${w}%` }} />)}
       </div>
     )
   }
-  if (status === 'instrumental') return <div class="lyrics-empty"><Icon name="note" size={28} /><p>This one's instrumental. Enjoy!</p></div>
+  if (status === 'instrumental') return <div class="lyrics-empty"><Icon name="note" size={28} /><p>{t.lyrics.instrumental}</p></div>
   if (status === 'none' && !online) {
     return (
       <div class="lyrics-empty">
         <Icon name="lyrics" size={28} />
-        <p>Online lyrics are off. Turning them on sends the song title and artist to lrclib.net, and its YouTube video ID to unison.betterlyrics.org.</p>
+        <p>{t.lyrics.offline}</p>
         <div class="actions">
           <Button onClick={() => {
             updateSettings('privacy', { onlineLyrics: true, unison: true, unisonAsked: true })
             retry()
-          }}>Turn on</Button>
-          <Button onClick={openYtmLyrics}>YouTube Music lyrics</Button>
+          }}>{t.lyrics.turnOn}</Button>
+          <Button onClick={openYtmLyrics}>{t.lyrics.ytmLyrics}</Button>
         </div>
       </div>
     )
@@ -263,10 +257,10 @@ function LyricsBody({ big }: { big?: boolean }) {
     return (
       <div class="lyrics-empty">
         <Icon name="lyrics" size={28} />
-        <p>{status === 'error' ? "Couldn't reach the lyrics service." : 'No lyrics found for this song.'}</p>
+        <p>{status === 'error' ? t.lyrics.unreachable : t.lyrics.notFound}</p>
         <div class="actions">
-          <Button icon="reset" onClick={retry}>Try again</Button>
-          <Button onClick={openYtmLyrics}>YouTube Music lyrics</Button>
+          <Button icon="reset" onClick={retry}>{t.lyrics.tryAgain}</Button>
+          <Button onClick={openYtmLyrics}>{t.lyrics.ytmLyrics}</Button>
         </div>
       </div>
     )
@@ -281,9 +275,9 @@ function LyricsBody({ big }: { big?: boolean }) {
       <>
         <div class="lyrics plain" style={{ fontSize }} ref={scroller}>
           <p class="lyrics-note">
-            {otherVersion ? 'Not time-synced: these lyrics match another version of this song' : 'Not time-synced'}
+            {otherVersion ? t.lyrics.notSyncedOtherVersion : t.lyrics.notSynced}
           </p>
-          {plain.split('\n').map((l, i) => <p key={i}>{l || ' '}</p>)}
+          {plain.split('\n').map((l, i) => <p key={i} dir="auto">{l || ' '}</p>)}
           {big && <CreditLine credit={credit} />}
           {big && <div class="lyrics-pad" />}
         </div>
@@ -296,8 +290,8 @@ function LyricsBody({ big }: { big?: boolean }) {
       <div class={`lyrics synced ${big ? 'big' : ''}`} style={{ fontSize }} ref={scroller}>
         {rich!.lines.map((l, i) => (
           <Fragment key={i}>
-            <Line line={l} i={i} active={active} />
-            {l.background && <Line line={l.background} i={i} active={active} bg />}
+            <Line line={l} i={i} active={active} tip={t.lyrics.jumpHere} />
+            {l.background && <Line line={l.background} i={i} active={active} bg tip={t.lyrics.jumpHere} />}
           </Fragment>
         ))}
         {big && <CreditLine credit={credit} />}
@@ -313,6 +307,7 @@ function LyricsBody({ big }: { big?: boolean }) {
  * loading from LRCLIB underneath until they answer.
  */
 function UnisonQuestion() {
+  const t = useT()
   const ask = useUi((s) => needsUnisonQuestion(s.settings))
   const card = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -321,15 +316,12 @@ function UnisonQuestion() {
   if (!ask) return null
   return (
     <div class="ask-wrap">
-      <div class="ask-card" role="dialog" aria-label="Word-by-word lyrics" ref={card}>
-        <h3>Word-by-word lyrics</h3>
-        <p>
-          Unison has lyrics timed word by word for many songs. To look them up, YouputDesk sends the song's YouTube
-          video ID to unison.betterlyrics.org. Nothing about you.
-        </p>
+      <div class="ask-card" role="dialog" aria-label={t.lyrics.unisonQuestion.title} ref={card}>
+        <h3>{t.lyrics.unisonQuestion.title}</h3>
+        <p>{t.lyrics.unisonQuestion.text}</p>
         <div class="actions">
-          <Button primary onClick={() => updateSettings('privacy', { unison: true, unisonAsked: true })}>Turn on</Button>
-          <Button onClick={() => updateSettings('privacy', { unisonAsked: true })}>Not now</Button>
+          <Button primary onClick={() => updateSettings('privacy', { unison: true, unisonAsked: true })}>{t.lyrics.unisonQuestion.turnOn}</Button>
+          <Button onClick={() => updateSettings('privacy', { unisonAsked: true })}>{t.lyrics.unisonQuestion.notNow}</Button>
         </div>
       </div>
     </div>
@@ -341,17 +333,19 @@ const useLyricsKey = (videoId: string | undefined): string =>
   `${videoId}|${useUi((s) => s.settings.privacy.unison && s.settings.privacy.onlineLyrics)}`
 
 function FontControls() {
+  const t = useT()
   const scale = useUi((s) => s.settings.lyrics.fontScale)
   const set = (v: number) => updateSettings('lyrics', { fontScale: Math.round(Math.min(1.6, Math.max(0.8, v)) * 10) / 10 })
   return (
     <span class="font-controls">
-      <IconButton icon="textSize" size={14} label="Smaller text" onClick={() => set(scale - 0.1)} />
-      <IconButton icon="textSize" size={20} label="Bigger text" onClick={() => set(scale + 0.1)} />
+      <IconButton icon="textSize" size={14} label={t.lyrics.smaller} onClick={() => set(scale - 0.1)} />
+      <IconButton icon="textSize" size={20} label={t.lyrics.bigger} onClick={() => set(scale + 0.1)} />
     </span>
   )
 }
 
 export function LyricsPanel() {
+  const t = useT()
   const player = useUi((s) => s.player)
   const lyricsKey = useLyricsKey(player?.videoId)
   return (
@@ -359,11 +353,11 @@ export function LyricsPanel() {
       <div class="now-playing">
         {player?.artwork && !player.ad ? <img src={player.artwork} alt="" /> : <div class="art-placeholder"><Icon name="note" /></div>}
         <div class="np-text">
-          <div class="np-title">{player && !player.ad ? player.title : 'Nothing playing'}</div>
-          <div class="np-artist">{player && !player.ad ? player.artist : ''}</div>
+          <div class="np-title" dir="auto">{player && !player.ad ? player.title : t.lyrics.nothingPlaying}</div>
+          <div class="np-artist" dir="auto">{player && !player.ad ? player.artist : ''}</div>
         </div>
         <FontControls />
-        <IconButton icon="fullscreen" label="Full-screen lyrics" onClick={() => setState({ fullLyrics: true, panel: null })} />
+        <IconButton icon="fullscreen" label={t.lyrics.fullScreen} onClick={() => setState({ fullLyrics: true, panel: null })} />
       </div>
       <LyricsBody key={lyricsKey} />
       <UnisonQuestion />
@@ -372,25 +366,26 @@ export function LyricsPanel() {
 }
 
 export function FullLyrics() {
+  const t = useT()
   const player = useUi((s) => s.player)
   const lyricsKey = useLyricsKey(player?.videoId)
   const perf = useUi((s) => s.settings.ui.performanceMode)
   return (
-    <div class="full-lyrics" role="dialog" aria-label="Full-screen lyrics">
+    <div class="full-lyrics" role="dialog" aria-label={t.lyrics.fullScreen}>
       {!perf && player?.artwork && <div class="full-bg" style={{ backgroundImage: `url("${player.artwork}")` }} />}
       <div class="full-top">
         <div class="now-playing">
           {player?.artwork && !player.ad && <img src={player.artwork} alt="" />}
           <div class="np-text">
-            <div class="np-title">{player?.title}</div>
-            <div class="np-artist">{player?.artist}</div>
+            <div class="np-title" dir="auto">{player?.title}</div>
+            <div class="np-artist" dir="auto">{player?.artist}</div>
           </div>
         </div>
         <span class="spacer" />
         <FontControls />
-        <IconButton icon={player?.playing ? 'pause' : 'play'} label="Play / pause" onClick={() => runAction('playPause')} />
-        <IconButton icon="next" label="Next" onClick={() => runAction('next')} />
-        <IconButton icon="close" label="Close (Esc)" onClick={() => setState({ fullLyrics: false })} />
+        <IconButton icon={player?.playing ? 'pause' : 'play'} label={t.lyrics.playPause} onClick={() => runAction('playPause')} />
+        <IconButton icon="next" label={t.lyrics.next} onClick={() => runAction('next')} />
+        <IconButton icon="close" label={t.toolbar.closeLabel} onClick={() => setState({ fullLyrics: false })} />
       </div>
       <LyricsBody big key={lyricsKey} />
       <UnisonQuestion />

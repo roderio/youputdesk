@@ -4,36 +4,36 @@
  */
 
 export interface ActionInfo {
-  label: string
-  group: 'Playback' | 'Panels' | 'App'
+  /** Which heading it sits under; the names of both come from the text tables. */
+  group: 'playback' | 'panels' | 'app'
   accelerator: string
   global: boolean
 }
 
 export const ACTIONS = {
-  playPause: { label: 'Play / pause', group: 'Playback', accelerator: 'Ctrl+Alt+Space', global: true },
-  next: { label: 'Next track', group: 'Playback', accelerator: 'Ctrl+Alt+Right', global: true },
-  previous: { label: 'Previous track', group: 'Playback', accelerator: 'Ctrl+Alt+Left', global: true },
-  volumeUp: { label: 'Volume up', group: 'Playback', accelerator: 'Ctrl+Alt+Up', global: true },
-  volumeDown: { label: 'Volume down', group: 'Playback', accelerator: 'Ctrl+Alt+Down', global: true },
-  seekForward: { label: 'Seek forward 10s', group: 'Playback', accelerator: 'Ctrl+Right', global: false },
-  seekBack: { label: 'Seek back 10s', group: 'Playback', accelerator: 'Ctrl+Left', global: false },
-  like: { label: 'Like', group: 'Playback', accelerator: 'Ctrl+Alt+L', global: true },
-  dislike: { label: 'Dislike', group: 'Playback', accelerator: 'Ctrl+Alt+D', global: false },
-  shuffle: { label: 'Shuffle', group: 'Playback', accelerator: 'Ctrl+Alt+S', global: false },
-  repeat: { label: 'Repeat (off / all / one)', group: 'Playback', accelerator: 'Ctrl+Alt+R', global: false },
-  skipAd: { label: 'Skip ad', group: 'Playback', accelerator: 'Ctrl+Shift+S', global: true },
-  toggleEq: { label: 'Equalizer on / off', group: 'Playback', accelerator: 'Ctrl+Shift+E', global: false },
-  openEqualizer: { label: 'Open equalizer', group: 'Panels', accelerator: 'Ctrl+E', global: false },
-  openLyrics: { label: 'Open lyrics', group: 'Panels', accelerator: 'Ctrl+L', global: false },
-  fullLyrics: { label: 'Full-screen lyrics', group: 'Panels', accelerator: 'Ctrl+Shift+L', global: false },
-  openThemes: { label: 'Open themes', group: 'Panels', accelerator: 'Ctrl+T', global: false },
-  openShortcuts: { label: 'Edit shortcuts', group: 'Panels', accelerator: 'Ctrl+K', global: false },
-  openSettings: { label: 'Open settings', group: 'Panels', accelerator: 'Ctrl+,', global: false },
-  openRoom: { label: 'Open listening room', group: 'Panels', accelerator: '', global: false },
-  cheatSheet: { label: 'Shortcut cheat sheet', group: 'App', accelerator: 'Ctrl+/', global: false },
-  toggleWindow: { label: 'Show / hide window', group: 'App', accelerator: 'Ctrl+Alt+M', global: true },
-  miniPlayer: { label: 'Mini player', group: 'App', accelerator: 'Ctrl+Alt+P', global: true },
+  playPause: { group: 'playback', accelerator: 'Ctrl+Alt+Space', global: true },
+  next: { group: 'playback', accelerator: 'Ctrl+Alt+Right', global: true },
+  previous: { group: 'playback', accelerator: 'Ctrl+Alt+Left', global: true },
+  volumeUp: { group: 'playback', accelerator: 'Ctrl+Alt+Up', global: true },
+  volumeDown: { group: 'playback', accelerator: 'Ctrl+Alt+Down', global: true },
+  seekForward: { group: 'playback', accelerator: 'Ctrl+Right', global: false },
+  seekBack: { group: 'playback', accelerator: 'Ctrl+Left', global: false },
+  like: { group: 'playback', accelerator: 'Ctrl+Alt+L', global: true },
+  dislike: { group: 'playback', accelerator: 'Ctrl+Alt+D', global: false },
+  shuffle: { group: 'playback', accelerator: 'Ctrl+Alt+S', global: false },
+  repeat: { group: 'playback', accelerator: 'Ctrl+Alt+R', global: false },
+  skipAd: { group: 'playback', accelerator: 'Ctrl+Shift+S', global: true },
+  toggleEq: { group: 'playback', accelerator: 'Ctrl+Shift+E', global: false },
+  openEqualizer: { group: 'panels', accelerator: 'Ctrl+E', global: false },
+  openLyrics: { group: 'panels', accelerator: 'Ctrl+L', global: false },
+  fullLyrics: { group: 'panels', accelerator: 'Ctrl+Shift+L', global: false },
+  openThemes: { group: 'panels', accelerator: 'Ctrl+T', global: false },
+  openShortcuts: { group: 'panels', accelerator: 'Ctrl+K', global: false },
+  openSettings: { group: 'panels', accelerator: 'Ctrl+,', global: false },
+  openRoom: { group: 'panels', accelerator: '', global: false },
+  cheatSheet: { group: 'app', accelerator: 'Ctrl+/', global: false },
+  toggleWindow: { group: 'app', accelerator: 'Ctrl+Alt+M', global: true },
+  miniPlayer: { group: 'app', accelerator: 'Ctrl+Alt+P', global: true },
 } as const satisfies Record<string, ActionInfo>
 
 export type ActionId = keyof typeof ACTIONS

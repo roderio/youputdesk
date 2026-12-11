@@ -6,6 +6,7 @@
 import { app, Menu, Notification, Tray } from 'electron'
 import { isLinux } from '../shared/platform'
 import { assetImage, ctx, sendAction, showMainWindow } from './context'
+import { m, onLanguage } from './language'
 import { setMiniAnchor, toggleMiniPlayer } from './mini'
 import { player } from './player'
 import { canUpdate, checkForUpdatesNow, pendingUpdate, restartToUpdate } from './updater'
@@ -16,29 +17,31 @@ function updateItems(): Electron.MenuItemConstructorOptions[] {
   // Portable and dev builds don't update; the App menu's item explains that.
   if (!canUpdate()) return []
   const pending = pendingUpdate()
+  const t = m().tray
   return [
-    pending ? { label: `Restart to update (${pending})`, click: restartToUpdate } : { label: 'Check for updates', click: () => void checkForUpdatesNow() },
+    pending ? { label: t.restartToUpdate(pending), click: restartToUpdate } : { label: t.checkUpdates, click: () => void checkForUpdatesNow() },
     { type: 'separator' },
   ]
 }
 
 function buildMenu(): Menu {
   const s = player.state
-  const nowPlaying = s?.title && !s.ad ? `${s.title} — ${s.artist}` : 'Nothing playing'
+  const t = m().tray
+  const nowPlaying = s?.title && !s.ad ? `${s.title} — ${s.artist}` : t.nothingPlaying
   return Menu.buildFromTemplate([
     { label: nowPlaying.length > 60 ? `${nowPlaying.slice(0, 57)}…` : nowPlaying, enabled: false },
     { type: 'separator' },
-    { label: s?.playing ? 'Pause' : 'Play', click: () => sendAction('playPause') },
-    { label: 'Next', click: () => sendAction('next') },
-    { label: 'Previous', click: () => sendAction('previous') },
-    { label: s?.liked === 'like' ? 'Remove like' : 'Like', click: () => sendAction('like'), enabled: !!s?.videoId },
+    { label: s?.playing ? t.pause : m().common.play, click: () => sendAction('playPause') },
+    { label: t.next, click: () => sendAction('next') },
+    { label: t.previous, click: () => sendAction('previous') },
+    { label: s?.liked === 'like' ? t.removeLike : t.like, click: () => sendAction('like'), enabled: !!s?.videoId },
     { type: 'separator' },
-    { label: 'Mini player', click: toggleMiniPlayer },
-    { label: 'Show YouputDesk', click: showMainWindow },
+    { label: t.miniPlayer, click: toggleMiniPlayer },
+    { label: t.show, click: showMainWindow },
     { type: 'separator' },
     ...updateItems(),
     {
-      label: 'Quit',
+      label: t.quit,
       click: () => {
         ctx.quitting = true
         app.quit()
@@ -66,6 +69,10 @@ export function setupTray(): void {
 
   let lastTip = ''
   let lastMenu = ''
+  // The Linux menu is built ahead of time; the Windows one is built when it opens, so it's always current.
+  onLanguage(() => {
+    if (isLinux()) tray?.setContextMenu(buildMenu())
+  })
   player.on('state', (s) => {
     if (isLinux()) {
       // Only what the menu shows; position ticks would rebuild it several times a second.

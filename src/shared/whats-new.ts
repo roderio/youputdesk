@@ -4,7 +4,21 @@
  * When cutting a release, add an entry for its version at the top. Mark a release of small fixes with `fixes: true`:
  * it joins the history but doesn't open the window by itself. A version without an entry shows nothing.
  * Keep each item to a sentence or two, about what people notice, not how it works.
+ *
+ * Each title and text has English, and Turkish, Sorani and Arabic where written. A language left out shows the English.
+ * Name panels and settings the way that language's UI table (src/shared/i18n) names them. Keep brand names, key names
+ * and version numbers in Latin script, with Western digits.
  */
+
+import type { Lang } from './i18n'
+
+/** A note's text in each language. English is required; the others fall back to it. */
+export type LocalText = { en: string } & Partial<Record<Exclude<Lang, 'en'>, string>>
+
+/** The text in `lang`, or the English when that language hasn't been written. */
+export function localText(t: LocalText, lang: Lang): string {
+  return t[lang] || t.en
+}
 
 export interface ReleaseNote {
   version: string
@@ -13,8 +27,8 @@ export interface ReleaseNote {
   items: {
     /** One of the overlay's icon names. */
     icon: string
-    title: string
-    text: string
+    title: LocalText
+    text: LocalText
     /** A panel that shows the feature, so the note can offer to open it. */
     panel?: 'eq' | 'lyrics' | 'room' | 'themes' | 'shortcuts' | 'settings'
   }[]
@@ -26,14 +40,34 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'play',
-        title: 'The new player for everyone',
-        text: 'YouputDesk now uses YouTube Music’s new player, with the controls in the middle, even if YouTube Music gave you the classic one. To switch back, set Settings → Player layout to YouTube Music’s choice.',
+        title: {
+          en: 'The new player for everyone',
+          tr: 'Herkese yeni oynatıcı',
+          ckb: 'لێدەری نوێ بۆ هەمووان',
+          ar: 'المشغّل الجديد للجميع',
+        },
+        text: {
+          en: 'YouputDesk now uses YouTube Music’s new player, with the controls in the middle, even if YouTube Music gave you the classic one. To switch back, set Settings → Player layout to YouTube Music’s choice.',
+          tr: 'YouputDesk artık, YouTube Music size klasik oynatıcıyı verse bile, YouTube Music’in kontrolleri ortada olan yeni oynatıcısını kullanıyor. Eskisine dönmek için Ayarlar → Oynatıcı düzeni ayarını “YouTube Music’e göre” yapın.',
+          ckb: 'YouputDesk ئێستا لێدەرە نوێیەکەی YouTube Music بەکاردەهێنێت کە دوگمەکانی لە ناوەڕاستدان، تەنانەت ئەگەر YouTube Music لێدەرە کۆنەکەت پیشان بدات. بۆ گەڕانەوە، لە ڕێکخستنەکان ← شێوازی لێدەر، «بەپێی YouTube Music» هەڵبژێرە.',
+          ar: 'يستخدم YouputDesk الآن مشغّل YouTube Music الجديد مع أزرار التحكم في المنتصف، حتى لو أعطاك YouTube Music المشغّل الكلاسيكي. للعودة إليه، اضبط الإعدادات ← تخطيط المشغّل على «حسب YouTube Music».',
+        },
         panel: 'settings',
       },
       {
         icon: 'repeatOne',
-        title: 'Repeat one shows correctly',
-        text: 'With the new player, Repeat one no longer shows as Repeat all, and Skip silence now starts the song again instead of moving on to the next one.',
+        title: {
+          en: 'Repeat one shows correctly',
+          tr: '“Birini tekrarla” doğru görünüyor',
+          ckb: '«دووبارەکردنەوەی یەک» ڕاست دەردەکەوێت',
+          ar: '«تكرار أغنية واحدة» يظهر كما يجب',
+        },
+        text: {
+          en: 'With the new player, Repeat one no longer shows as Repeat all, and Skip silence now starts the song again instead of moving on to the next one.',
+          tr: 'Yeni oynatıcıda “Birini tekrarla” artık “Tümünü tekrarla” olarak görünmüyor; “Sondaki sessizliği atla” da sonraki şarkıya geçmek yerine şarkıyı baştan başlatıyor.',
+          ckb: 'لە لێدەرە نوێیەکەدا، «دووبارەکردنەوەی یەک» چیتر وەک «دووبارەکردنەوەی هەموو» دەرناکەوێت، و «تێپەڕاندنی بێدەنگیی کۆتایی» ئێستا گۆرانییەکە لە سەرەتاوە لێدەداتەوە، نەک گۆرانیی دواتر.',
+          ar: 'في المشغّل الجديد، لم يعد «تكرار أغنية واحدة» يظهر كأنه «تكرار الكل»، وصار «تخطي الصمت في النهاية» يعيد الأغنية من بدايتها بدلًا من الانتقال إلى التالية.',
+        },
       },
     ],
   },
@@ -42,8 +76,18 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'people',
-        title: 'Listening Rooms',
-        text: 'Listen together with friends: start a room, share the Join button on your Discord status, and everyone hears the same song at the same moment, with a shared queue you control. Add songs, albums or whole playlists from YouTube Music’s menus, vote to skip when you can’t, and press Catch up after listening on your own.',
+        title: {
+          en: 'Listening Rooms',
+          tr: 'Dinleme Odaları',
+          ckb: 'ژوورەکانی گوێگرتن',
+          ar: 'غرف الاستماع',
+        },
+        text: {
+          en: 'Listen together with friends: start a room, share the Join button on your Discord status, and everyone hears the same song at the same moment, with a shared queue you control. Add songs, albums or whole playlists from YouTube Music’s menus, vote to skip when you can’t, and press Catch up after listening on your own.',
+          tr: 'Arkadaşlarınızla birlikte dinleyin: bir oda açın, Discord durumunuzdaki “Odaya katıl” düğmesini paylaşın; herkes aynı şarkıyı aynı anda duyar, ortak sırayı siz yönetirsiniz. YouTube Music menülerinden şarkı, albüm ya da bütün bir çalma listesi ekleyin, atlayamadığınızda atlamak için oy verin, kendi başınıza dinledikten sonra “Odaya dön” düğmesine basın.',
+          ckb: 'لەگەڵ هاوڕێکانت پێکەوە گوێ بگرە: ژوورێک دەست پێبکە، دوگمەی بەشداربوون لەسەر دۆخەکەت لە Discord هاوبەش بکە، و هەمووان هەمان گۆرانی لە هەمان کاتدا دەبیستن، لەگەڵ ڕیزێکی هاوبەش کە تۆ کۆنترۆڵی دەکەیت. گۆرانی، ئەلبووم یان تەواوی لیستی گۆرانی لە مێنیوەکانی YouTube Music زیاد بکە، کاتێک ناتوانیت تێیپەڕێنیت دەنگ بدە بۆ تێپەڕاندن، و دوای ئەوەی بە تەنیا گوێت گرت، کرتە لەسەر «پێگەیشتنەوە» بکە.',
+          ar: 'استمع مع أصدقائك: أنشئ غرفة، وشارك زر الانضمام في حالتك على Discord، فيسمع الجميع الأغنية نفسها في اللحظة نفسها، مع قائمة انتظار مشتركة تتحكم بها. أضف أغاني أو ألبومات أو قوائم تشغيل كاملة من قوائم الخيارات في YouTube Music، وصوّت للتخطي حين لا يمكنك التخطي، واضغط «اللحاق» بعد الاستماع بمفردك.',
+        },
         panel: 'room',
       },
     ],
@@ -54,13 +98,33 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'globe',
-        title: 'A clear offline screen',
-        text: 'Without a connection, YouputDesk now says you’re offline instead of showing a blank window, and reconnects by itself when you’re back online. The screen follows your system’s light or dark setting.',
+        title: {
+          en: 'A clear offline screen',
+          tr: 'Net bir çevrimdışı ekran',
+          ckb: 'شاشەیەکی ڕوون بۆ بێ پەیوەندی',
+          ar: 'شاشة واضحة لعدم الاتصال',
+        },
+        text: {
+          en: 'Without a connection, YouputDesk now says you’re offline instead of showing a blank window, and reconnects by itself when you’re back online. The screen follows your system’s light or dark setting.',
+          tr: 'Bağlantı yokken YouputDesk artık boş bir pencere göstermek yerine çevrimdışı olduğunuzu söylüyor ve yeniden çevrimiçi olduğunuzda kendiliğinden bağlanıyor. Ekran, sisteminizin açık ya da koyu ayarına uyuyor.',
+          ckb: 'بەبێ پەیوەندی، YouputDesk ئێستا لەجیاتی پیشاندانی پەنجەرەیەکی بەتاڵ پێت دەڵێت کە پەیوەندیت پچڕاوە، و کاتێک پەیوەندی گەڕایەوە خۆی دووبارە پەیوەست دەبێتەوە. شاشەکە دۆخی ڕووناک یان تاریکی سیستەمەکەت پەیڕەو دەکات.',
+          ar: 'عند انقطاع الاتصال، يخبرك YouputDesk الآن بأنك غير متصل بدلًا من عرض نافذة فارغة، ويعيد الاتصال تلقائيًا عند عودة الإنترنت. وتتبع الشاشة الوضع الفاتح أو الداكن في نظامك.',
+        },
       },
       {
         icon: 'window',
-        title: 'The Linux AppImage no longer needs libfuse2',
-        text: 'It now runs on Ubuntu 22.04 and later, and other current distros, without installing FUSE 2 first.',
+        title: {
+          en: 'The Linux AppImage no longer needs libfuse2',
+          tr: 'Linux AppImage artık libfuse2 gerektirmiyor',
+          ckb: 'AppImage بۆ Linux چیتر پێویستی بە libfuse2 نییە',
+          ar: 'لم تعد نسخة AppImage على Linux تحتاج إلى libfuse2',
+        },
+        text: {
+          en: 'It now runs on Ubuntu 22.04 and later, and other current distros, without installing FUSE 2 first.',
+          tr: 'Artık önce FUSE 2 kurmadan Ubuntu 22.04 ve sonrasında, ayrıca diğer güncel dağıtımlarda çalışıyor.',
+          ckb: 'ئێستا لەسەر Ubuntu 22.04 و دواتر، و دیسترۆ نوێیەکانی تر کار دەکات، بەبێ ئەوەی سەرەتا FUSE 2 دابمەزرێنیت.',
+          ar: 'تعمل الآن على Ubuntu 22.04 وما بعده وعلى التوزيعات الحالية الأخرى، دون الحاجة إلى تثبيت FUSE 2 أولًا.',
+        },
       },
     ],
   },
@@ -70,8 +134,18 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'lyrics',
-        title: 'Lyrics start at the top',
-        text: 'Synced lyrics no longer open with an empty space above the first line.',
+        title: {
+          en: 'Lyrics start at the top',
+          tr: 'Sözler en üstten başlıyor',
+          ckb: 'دەقی گۆرانی لە سەرەوە دەست پێدەکات',
+          ar: 'الكلمات تبدأ من الأعلى',
+        },
+        text: {
+          en: 'Synced lyrics no longer open with an empty space above the first line.',
+          tr: 'Eşzamanlı sözler artık ilk satırın üstünde boşlukla açılmıyor.',
+          ckb: 'دەقی هاوکات چیتر بە بۆشاییەک لە سەرووی دێڕی یەکەمەوە ناکرێتەوە.',
+          ar: 'لم تعد الكلمات المتزامنة تُفتح مع فراغ فوق السطر الأول.',
+        },
         panel: 'lyrics',
       },
     ],
@@ -81,19 +155,49 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'bolt',
-        title: 'Faster long pages',
-        text: 'Playlists and other long pages scroll smoothly again, and panels stay quick on them. YouTube Music kept hidden loading spinners turning, which made the page redraw all the time; YouputDesk now pauses them while they’re out of sight.',
+        title: {
+          en: 'Faster long pages',
+          tr: 'Uzun sayfalar daha hızlı',
+          ckb: 'پەڕە درێژەکان خێراترن',
+          ar: 'صفحات طويلة أسرع',
+        },
+        text: {
+          en: 'Playlists and other long pages scroll smoothly again, and panels stay quick on them. YouTube Music kept hidden loading spinners turning, which made the page redraw all the time; YouputDesk now pauses them while they’re out of sight.',
+          tr: 'Çalma listeleri ve diğer uzun sayfalar yine akıcı kayıyor, paneller de bu sayfalarda hızlı kalıyor. YouTube Music gizli yükleme simgelerini döndürüp duruyordu ve sayfa sürekli yeniden çiziliyordu; YouputDesk artık bunları görünmezken durduruyor.',
+          ckb: 'لیستی گۆرانی و پەڕە درێژەکانی تر دیسان بە نەرمی سکڕۆڵ دەکرێن، و پانێڵەکانیش لەسەریان خێرا دەمێننەوە. YouTube Music نیشانە شاراوەکانی بارکردنی هەر دەسووڕاند، ئەمەش وای دەکرد پەڕەکە بەردەوام دووبارە بکێشرێتەوە؛ ئێستا YouputDesk کاتێک دیار نین ڕایاندەگرێت.',
+          ar: 'عادت قوائم التشغيل والصفحات الطويلة الأخرى إلى التمرير بسلاسة، وتبقى اللوحات سريعة فيها. كان YouTube Music يُبقي مؤشرات التحميل المخفية تدور، فيُعاد رسم الصفحة باستمرار؛ والآن يوقفها YouputDesk ما دامت غير ظاهرة.',
+        },
       },
       {
         icon: 'lyrics',
-        title: 'Sharper lyrics',
-        text: 'Synced lyrics no longer blur the lines away from the one being sung.',
+        title: {
+          en: 'Sharper lyrics',
+          tr: 'Daha net sözler',
+          ckb: 'دەقی گۆرانیی ڕوونتر',
+          ar: 'كلمات أوضح',
+        },
+        text: {
+          en: 'Synced lyrics no longer blur the lines away from the one being sung.',
+          tr: 'Eşzamanlı sözlerde söylenen satırın dışındaki satırlar artık bulanıklaşmıyor.',
+          ckb: 'لە دەقی هاوکاتدا، دێڕەکانی تر جگە لەو دێڕەی دەگوترێت چیتر لێڵ نابن.',
+          ar: 'لم تعد الكلمات المتزامنة تُموّه الأسطر البعيدة عن السطر الذي يُغنّى.',
+        },
         panel: 'lyrics',
       },
       {
         icon: 'note',
-        title: 'Your update history',
-        text: 'This window now lists everything since the version you had before, with earlier versions below.',
+        title: {
+          en: 'Your update history',
+          tr: 'Güncelleme geçmişiniz',
+          ckb: 'مێژووی نوێکردنەوەکانت',
+          ar: 'سجل تحديثاتك',
+        },
+        text: {
+          en: 'This window now lists everything since the version you had before, with earlier versions below.',
+          tr: 'Bu pencere artık önceki sürümünüzden bu yana gelen her şeyi, altında da eski sürümleri listeliyor.',
+          ckb: 'ئەم پەنجەرەیە ئێستا هەموو ئەو شتانەی لە وەشانی پێشووتەوە هاتوون پیشان دەدات، و وەشانە کۆنترەکانیش لە خوارەوە.',
+          ar: 'تعرض هذه النافذة الآن كل ما تغيّر منذ إصدارك السابق، والإصدارات الأقدم تحتها.',
+        },
       },
     ],
   },
@@ -103,8 +207,18 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'sparkle',
-        title: 'Album art background fills the page',
-        text: 'With Album art background on, the home page’s own header picture no longer covers the top of it.',
+        title: {
+          en: 'Album art background fills the page',
+          tr: '“Albüm kapağı arka planı” sayfayı dolduruyor',
+          ckb: 'پاشبنەمای بەرگی ئەلبووم پەڕەکە پڕ دەکاتەوە',
+          ar: 'خلفية غلاف الألبوم تملأ الصفحة',
+        },
+        text: {
+          en: 'With Album art background on, the home page’s own header picture no longer covers the top of it.',
+          tr: '“Albüm kapağı arka planı” açıkken ana sayfanın kendi başlık görseli artık sayfanın üstünü kapatmıyor.',
+          ckb: 'کاتێک «پاشبنەمای بەرگی ئەلبووم» هەڵکراوە، وێنەی سەرەوەی خودی پەڕەی سەرەکی چیتر بەشی سەرەوەی داناپۆشێت.',
+          ar: 'عند تفعيل «خلفية غلاف الألبوم»، لم تعد صورة رأس الصفحة الرئيسية نفسها تغطي أعلاها.',
+        },
         panel: 'themes',
       },
     ],
@@ -115,8 +229,18 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'palette',
-        title: 'Themes reach the top of the page',
-        text: 'With a theme on, the top of the home, artist and album pages takes the theme colour too.',
+        title: {
+          en: 'Themes reach the top of the page',
+          tr: 'Temalar sayfanın en üstüne ulaşıyor',
+          ckb: 'ڕووکارەکان دەگەنە سەرەوەی پەڕە',
+          ar: 'السمات تصل إلى أعلى الصفحة',
+        },
+        text: {
+          en: 'With a theme on, the top of the home, artist and album pages takes the theme colour too.',
+          tr: 'Bir tema açıkken ana sayfa, sanatçı ve albüm sayfalarının üst kısmı da tema rengini alıyor.',
+          ckb: 'کاتێک ڕووکارێک بەکاردێت، بەشی سەرەوەی پەڕەی سەرەکی و پەڕەکانی هونەرمەند و ئەلبوومیش ڕەنگی ڕووکارەکە وەردەگرن.',
+          ar: 'عند تفعيل سمة، يأخذ أعلى الصفحة الرئيسية وصفحات الفنانين والألبومات لون السمة أيضًا.',
+        },
         panel: 'themes',
       },
     ],
@@ -126,31 +250,81 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'play',
-        title: 'Smooth transitions',
-        text: 'When one song leads into the next, it fades out and the next one fades in. Choose how long each fade takes in Settings → Playback.',
+        title: {
+          en: 'Smooth transitions',
+          tr: 'Yumuşak geçişler',
+          ckb: 'گواستنەوەی نەرم',
+          ar: 'انتقالات سلسة',
+        },
+        text: {
+          en: 'When one song leads into the next, it fades out and the next one fades in. Choose how long each fade takes in Settings → Playback.',
+          tr: 'Bir şarkı sonrakine bağlanırken sesi yavaşça kısılır, sonraki şarkının sesi yavaşça açılır. Geçiş sürelerini Ayarlar → Oynatma bölümünde seçin.',
+          ckb: 'کاتێک گۆرانییەک دەچێتە سەر گۆرانیی دواتر، دەنگی بە هێواشی کز دەبێت و دەنگی دواتر بە هێواشی بەرز دەبێتەوە. ماوەی هەریەکەیان لە ڕێکخستنەکان ← لێدان هەڵبژێرە.',
+          ar: 'عندما تتصل أغنية بالتي تليها، يخفت صوتها تدريجيًا ويعلو صوت التالية. اختر مدة كل منهما في الإعدادات ← التشغيل.',
+        },
         panel: 'settings',
       },
       {
         icon: 'next',
-        title: 'Skip silence at the end',
-        text: 'When a song goes quiet in its last seconds, YouputDesk moves on instead of playing the silence.',
+        title: {
+          en: 'Skip silence at the end',
+          tr: 'Sondaki sessizlik atlanıyor',
+          ckb: 'تێپەڕاندنی بێدەنگیی کۆتایی',
+          ar: 'تخطي الصمت في النهاية',
+        },
+        text: {
+          en: 'When a song goes quiet in its last seconds, YouputDesk moves on instead of playing the silence.',
+          tr: 'Bir şarkı son saniyelerinde sessizleşince YouputDesk sessizliği çalmak yerine sonrakine geçiyor.',
+          ckb: 'کاتێک گۆرانییەک لە چرکە کۆتاییەکانیدا بێدەنگ دەبێت، YouputDesk لەجیاتی لێدانی بێدەنگییەکە دەچێتە سەر گۆرانیی دواتر.',
+          ar: 'عندما تصمت الأغنية في ثوانيها الأخيرة، ينتقل YouputDesk إلى التالية بدلًا من تشغيل الصمت.',
+        },
         panel: 'settings',
       },
       {
         icon: 'sparkle',
-        title: 'Gentle motion',
-        text: 'Sections rise in as a page opens, covers lift under the pointer, and buttons give a little when pressed. Performance mode and Reduce motion turn it off.',
+        title: {
+          en: 'Gentle motion',
+          tr: 'Hafif hareketler',
+          ckb: 'جووڵەی سووک',
+          ar: 'حركة لطيفة',
+        },
+        text: {
+          en: 'Sections rise in as a page opens, covers lift under the pointer, and buttons give a little when pressed. Performance mode and Reduce motion turn it off.',
+          tr: 'Sayfa açılırken bölümler yukarı kayarak belirir, kapaklar imlecin altında hafifçe kalkar, düğmeler basılınca hafifçe içeri gömülür. “Performans modu” ve “Hareketi azalt” bunu kapatır.',
+          ckb: 'کاتێک پەڕەیەک دەکرێتەوە بەشەکان بەرز دەبنەوە، بەرگەکان لە ژێر ماوسدا کەمێک هەڵدەستن، و دوگمەکان کە دادەگیرێن کەمێک دەچنە ناوەوە. «دۆخی کارایی» و «کەمکردنەوەی جووڵە» دەیکوژێننەوە.',
+          ar: 'تظهر الأقسام صاعدةً عند فتح الصفحة، وترتفع الأغلفة تحت المؤشر، وتغوص الأزرار قليلًا عند النقر عليها. ويوقفها «وضع الأداء» و«تقليل الحركة».',
+        },
       },
       {
         icon: 'palette',
-        title: 'Cleaner themes',
-        text: 'The dark bands that repeated down some pages under a theme are gone.',
+        title: {
+          en: 'Cleaner themes',
+          tr: 'Daha temiz temalar',
+          ckb: 'ڕووکاری خاوێنتر',
+          ar: 'سمات أنظف',
+        },
+        text: {
+          en: 'The dark bands that repeated down some pages under a theme are gone.',
+          tr: 'Tema açıkken bazı sayfalarda aşağı doğru tekrarlanan koyu şeritler artık yok.',
+          ckb: 'ئەو هێڵە تاریکانەی لە ژێر ڕووکارێکدا بە درێژایی هەندێک پەڕە دووبارە دەبوونەوە نەماون.',
+          ar: 'اختفت الأشرطة الداكنة التي كانت تتكرر على طول بعض الصفحات مع تفعيل سمة.',
+        },
         panel: 'themes',
       },
       {
         icon: 'sparkle',
-        title: "What's new",
-        text: 'This window. It shows up once after an update with new features, and anytime from Settings → Help.',
+        title: {
+          en: "What's new",
+          tr: 'Yenilikler',
+          ckb: 'چی نوێیە',
+          ar: 'ما الجديد',
+        },
+        text: {
+          en: 'This window. It shows up once after an update with new features, and anytime from Settings → Help.',
+          tr: 'Bu pencere. Yeni özellik getiren bir güncellemeden sonra bir kez, istediğiniz zaman da Ayarlar → Yardım bölümünden açılır.',
+          ckb: 'ئەم پەنجەرەیە. دوای نوێکردنەوەیەک کە شتی نوێی تێدابێت جارێک دەردەکەوێت، و هەر کاتێک بتەوێت لە ڕێکخستنەکان ← یارمەتی دەکرێتەوە.',
+          ar: 'هذه النافذة. تظهر مرة واحدة بعد كل تحديث فيه ميزات جديدة، ويمكنك فتحها في أي وقت من الإعدادات ← المساعدة.',
+        },
       },
     ],
   },
@@ -159,14 +333,34 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'lyrics',
-        title: 'Word-by-word lyrics',
-        text: 'For songs on Unison, a community lyrics database, each word lifts and glows as it’s sung.',
+        title: {
+          en: 'Word-by-word lyrics',
+          tr: 'Kelime kelime sözler',
+          ckb: 'دەقی وشە بە وشە',
+          ar: 'الكلمات كلمةً بكلمة',
+        },
+        text: {
+          en: 'For songs on Unison, a community lyrics database, each word lifts and glows as it’s sung.',
+          tr: 'Topluluk söz veritabanı Unison’daki şarkılarda her kelime söylenirken yükselir ve parlar.',
+          ckb: 'لە گۆرانییەکانی Unison، بنکەدراوەی دەقی گۆرانیی کۆمەڵگە، هەر وشەیەک لە کاتی گوتنیدا بەرز دەبێتەوە و دەدرەوشێتەوە.',
+          ar: 'في الأغاني الموجودة على Unison، وهي قاعدة بيانات كلمات يديرها المجتمع، ترتفع كل كلمة وتتوهج لحظة غنائها.',
+        },
         panel: 'lyrics',
       },
       {
         icon: 'lyrics',
-        title: 'Smoother line-by-line lyrics',
-        text: 'The line being sung lifts and glows.',
+        title: {
+          en: 'Smoother line-by-line lyrics',
+          tr: 'Daha akıcı satır satır sözler',
+          ckb: 'دەقی دێڕ بە دێڕی نەرمتر',
+          ar: 'كلمات أكثر سلاسة سطرًا بسطر',
+        },
+        text: {
+          en: 'The line being sung lifts and glows.',
+          tr: 'Söylenen satır yükselir ve parlar.',
+          ckb: 'ئەو دێڕەی دەگوترێت بەرز دەبێتەوە و دەدرەوشێتەوە.',
+          ar: 'يرتفع السطر الذي يُغنّى ويتوهج.',
+        },
         panel: 'lyrics',
       },
     ],
@@ -176,8 +370,19 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       {
         icon: 'window',
-        title: 'Linux',
-        text: 'YouputDesk now runs on Linux too, as an AppImage or a .deb package, on x64 and ARM64. Linux support is in beta.',
+        title: {
+          en: 'Linux',
+          tr: 'Linux',
+          ckb: 'Linux',
+          ar: 'Linux',
+        },
+        text: {
+          en: 'YouputDesk now runs on Linux too, as an AppImage or a .deb package, on x64 and ARM64. Linux support is in beta.',
+          tr: 'YouputDesk artık Linux’ta da çalışıyor: AppImage ya da .deb paketi olarak, x64 ve ARM64 üzerinde. Linux desteği beta aşamasında.',
+          // \u200E (a left-to-right mark) keeps the dot of .deb in front of it in right-to-left text.
+          ckb: 'YouputDesk ئێستا لەسەر Linuxیش کار دەکات، وەک AppImage یان پاکێجی \u200E.deb، لەسەر x64 و ARM64. پشتگیریی Linux هێشتا لە قۆناغی تاقیکردنەوەدایە.',
+          ar: 'يعمل YouputDesk الآن على Linux أيضًا، كملف AppImage أو حزمة \u200E.deb، على x64 و ARM64. دعم Linux لا يزال تجريبيًا.',
+        },
       },
     ],
   },

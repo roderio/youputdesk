@@ -1,7 +1,13 @@
 /** Small building blocks shared by the panels. */
 import type { ComponentChildren } from 'preact'
 import { prettyAccelerator } from '../../shared/shortcuts'
+import { useT } from '../store'
 import { Icon, type IconName } from './icons'
+
+/** A sentence with parts that are more than text, such as a key or an icon. `{name}` in the text is replaced by `parts.name`, so each language puts them where its word order wants. */
+export function fill(text: string, parts: Record<string, ComponentChildren>): ComponentChildren[] {
+  return text.split(/(\{\w+\})/).map((piece) => (/^\{\w+\}$/.test(piece) ? parts[piece.slice(1, -1)] ?? piece : piece))
+}
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
@@ -38,10 +44,11 @@ export function Section({ title, children, aside }: { title: string; children: C
 }
 
 export function Keys({ accelerator, muted }: { accelerator: string; muted?: boolean }) {
+  const t = useT()
   const parts = prettyAccelerator(accelerator)
-  if (parts.length === 0) return <span class="keys none">Not set</span>
+  if (parts.length === 0) return <span class="keys none">{t.shortcuts.notSet}</span>
   return (
-    <span class={`keys ${muted ? 'muted' : ''}`}>
+    <span class={`keys ${muted ? 'muted' : ''}`} dir="ltr">
       {parts.map((k) => (
         <kbd key={k}>{k}</kbd>
       ))}

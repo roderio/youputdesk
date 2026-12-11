@@ -6,7 +6,9 @@ import { ctx, showMainWindow } from './context'
 import { confirmDeleteAllData } from './data'
 import { setupDiscord } from './discord'
 import { setupIpc } from './ipc'
+import { m, onLanguage, setupLanguage } from './language'
 import { handleSecondInstance, setupLinks } from './links'
+import { appMenuTemplate } from './menu-template'
 import { setupMiniPlayer } from './mini'
 import { setupNotifications } from './notifications'
 import { setupPalette } from './palette'
@@ -15,7 +17,7 @@ import { setupSandboxNotice } from './sandbox'
 import { setupSecurity } from './security'
 import { setupShortcuts, teardownShortcuts } from './shortcuts'
 import { focusSplash, isSplashOpen, setupSplash } from './splash'
-import { store, type Identity } from './store'
+import { store } from './store'
 import { setupTray } from './tray'
 import { applyIdentity, setupIdentity } from './ua'
 import { checkForUpdatesNow, runLaunchUpdate, setupUpdater, updatesEnabled } from './updater'
@@ -31,49 +33,23 @@ if (isLinux()) {
   app.setAppUserModelId(app.isPackaged ? 'com.youputdesk.app' : process.execPath)
 }
 
-const identities: { id: Identity; label: string }[] = [
-  { id: 'native', label: 'Electron default (recommended)' },
-  { id: 'chrome', label: 'Chrome' },
-  { id: 'firefox', label: 'Firefox (sign-in window only)' },
-]
-
 function buildMenu(): void {
   // Hidden by default (autoHideMenuBar); press Alt to show it. Everyday features live in the in-page toolbar.
-  const menu = Menu.buildFromTemplate([
-    {
-      label: 'App',
-      submenu: [
-        { role: 'reload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        {
-          label: 'Sign-in identity',
-          submenu: identities.map(({ id, label }) => ({
-            label,
-            type: 'radio' as const,
-            checked: store.get('auth.identity') === id,
-            click: () => {
-              store.set('auth.identity', id)
-              applyIdentity(id)
-            },
-          })),
-        },
-        { label: 'Delete all my data…', click: confirmDeleteAllData },
-        { type: 'separator' },
-        { label: 'Check for updates', click: checkForUpdatesNow },
-        { type: 'separator' },
-        {
-          label: 'Quit',
-          accelerator: 'Ctrl+Q',
-          click: () => {
-            ctx.quitting = true
-            app.quit()
-          },
-        },
-      ],
-    },
-    { role: 'editMenu' },
-  ])
+  const menu = Menu.buildFromTemplate(
+    appMenuTemplate(m().menu, {
+      identity: store.get('auth.identity'),
+      setIdentity: (id) => {
+        store.set('auth.identity', id)
+        applyIdentity(id)
+      },
+      deleteData: confirmDeleteAllData,
+      checkUpdates: checkForUpdatesNow,
+      quit: () => {
+        ctx.quitting = true
+        app.quit()
+      },
+    }),
+  )
   Menu.setApplicationMenu(menu)
 }
 
@@ -91,7 +67,9 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     setupIdentity()
+    setupLanguage()
     buildMenu()
+    onLanguage(buildMenu)
     setupIpc()
     setupSplash()
     setupUpdater()

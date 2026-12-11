@@ -26,6 +26,9 @@ export const PRESETS: Record<string, number[]> = {
 
 export const clampGain = (g: number): number => Math.min(GAIN_MAX, Math.max(GAIN_MIN, Math.round(g * 2) / 2))
 
+/** What to call a preset: built-in ones by their entry in `names` (the language's text), your own as you named them. */
+export const presetName = (name: string, names: Record<string, string>): string => (name in PRESETS ? names[name] ?? name : name)
+
 /** Name of the preset matching these gains, if any. */
 export function matchPreset(gains: number[], custom: Record<string, number[]>): string | null {
   const all = { ...PRESETS, ...custom }

@@ -47,10 +47,13 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
+/** Icons whose arrows point somewhere: they mirror in right-to-left layouts (":host([dir=rtl]) .flip"). */
+const DIRECTIONAL = new Set<string>(['next', 'previous', 'exit'])
+
 export function Icon({ name, size = 20 }: { name: IconName | string; size?: number }) {
   const d = PATHS[name as IconName] ?? PATHS.info
   return (
-    <svg class="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg class={DIRECTIONAL.has(name) ? 'icon flip' : 'icon'} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path d={d} fill="currentColor" />
     </svg>
   )

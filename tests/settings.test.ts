@@ -4,6 +4,11 @@ import { allows, DEFAULT_SETTINGS, needsUnisonQuestion, PAGE_WRITABLE, PLAYER_LA
 import { defaultCloseToTray } from '../src/shared/platform'
 
 describe('withDefaults', () => {
+  it('defaults the language to auto and leaves the YouTube Music language unknown', () => {
+    const merged = withDefaults(DEFAULT_SETTINGS, {})
+    expect(merged.ui.language).toBe('auto')
+    expect(merged.ytm.language).toBe('')
+  })
   it('fills keys added in newer versions without touching stored values', () => {
     const stored = { eq: { enabled: true }, theme: { id: 'midnight' } }
     const merged = withDefaults(DEFAULT_SETTINGS, stored)
@@ -120,7 +125,7 @@ describe('Listening Rooms settings', () => {
 describe('player layout', () => {
   it('gives everyone the new player by default, including people upgrading', () => {
     expect(DEFAULT_SETTINGS.ui.playerLayout).toBe('new')
-    expect(withDefaults(DEFAULT_SETTINGS, { ui: { performanceMode: true } }).ui).toEqual({ performanceMode: true, playerLayout: 'new' })
+    expect(withDefaults(DEFAULT_SETTINGS, { ui: { performanceMode: true } }).ui).toEqual({ performanceMode: true, playerLayout: 'new', language: 'auto' })
   })
   it("keeps YouTube Music's choice for people who picked it", () => {
     expect(withDefaults(DEFAULT_SETTINGS, { ui: { performanceMode: false, playerLayout: 'auto' } }).ui.playerLayout).toBe('auto')

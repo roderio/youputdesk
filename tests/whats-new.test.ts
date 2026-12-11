@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { compareVersions, notesHistory, RELEASE_NOTES, shouldShowNotes, unseenNotes, type ReleaseNote } from '../src/shared/whats-new'
+import { compareVersions, localText, notesHistory, RELEASE_NOTES, shouldShowNotes, unseenNotes, type ReleaseNote } from '../src/shared/whats-new'
 
-const note = (version: string, fixes = false): ReleaseNote => ({ version, fixes, items: [{ icon: 'sparkle', title: version, text: '' }] })
+const note = (version: string, fixes = false): ReleaseNote => ({ version, fixes, items: [{ icon: 'sparkle', title: { en: version }, text: { en: '' } }] })
 const NOTES = [note('0.6.0'), note('0.5.0'), note('0.4.0')]
 
 describe('compareVersions', () => {
@@ -70,6 +70,41 @@ describe('RELEASE_NOTES', () => {
     const versions = RELEASE_NOTES.map((n) => n.version)
     expect(versions.every((v) => /^\d+\.\d+\.\d+$/.test(v))).toBe(true)
     expect([...versions].sort((a, b) => compareVersions(b, a))).toEqual(versions)
-    expect(RELEASE_NOTES.every((n) => n.items.length > 0 && n.items.every((i) => i.title && i.text))).toBe(true)
+    expect(RELEASE_NOTES.every((n) => n.items.length > 0)).toBe(true)
+  })
+  it('has English for every title and text, and no language left empty', () => {
+    for (const item of RELEASE_NOTES.flatMap((n) => n.items)) {
+      for (const t of [item.title, item.text]) {
+        expect(t.en.trim()).not.toBe('')
+        for (const value of Object.values(t)) expect(value?.trim()).not.toBe('')
+      }
+    }
+  })
+  it('points menu paths with ← in right-to-left text, where → would point back against the reading order', () => {
+    for (const item of RELEASE_NOTES.flatMap((n) => n.items)) {
+      for (const t of [item.title, item.text]) {
+        expect(t.ckb ?? '').not.toContain('→')
+        expect(t.ar ?? '').not.toContain('→')
+      }
+    }
+  })
+  it('has Turkish, Sorani and Arabic for every release up to 0.6.1', () => {
+    const translated = RELEASE_NOTES.filter((n) => compareVersions(n.version, '0.6.1') <= 0)
+    expect(translated).toHaveLength(10)
+    for (const item of translated.flatMap((n) => n.items)) {
+      for (const t of [item.title, item.text]) expect(Object.keys(t).sort()).toEqual(['ar', 'ckb', 'en', 'tr'])
+    }
+  })
+})
+
+describe('localText', () => {
+  it('picks the language when the note has it', () => {
+    expect(localText({ en: 'A', tr: 'B' }, 'tr')).toBe('B')
+  })
+  it('falls back to English when the language is missing', () => {
+    expect(localText({ en: 'A' }, 'ar')).toBe('A')
+  })
+  it('gives English for English', () => {
+    expect(localText({ en: 'A', tr: 'B' }, 'en')).toBe('A')
   })
 })

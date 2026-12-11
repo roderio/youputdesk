@@ -3,6 +3,8 @@
  * to the room. This only touches the page's DOM, and only our own items; what a menu would add is read through
  * `hooks.readTarget` (from the page's main world in the app, where the menu's data lives).
  */
+import type { Messages } from '../shared/i18n'
+import { en } from '../shared/i18n/en'
 import { SEL } from '../shared/selectors'
 
 export interface MenuTarget {
@@ -19,6 +21,8 @@ export interface MenuHooks {
   /** `title`: the name on the row the menu was opened from, for albums the data API gives no name. */
   add(target: MenuTarget, opts: { again: boolean; title?: string }): void
   closeMenu(popup: Element): void
+  /** The text for our items; English when not given. */
+  messages?(): Messages['room']
 }
 
 const MARK = 'data-youputdesk-room-item'
@@ -138,9 +142,10 @@ export function watchMenus(container: Element, hooks: MenuHooks): () => void {
       if (!now) return
       hooks.add(now, { again, ...(title ? { title } : {}) })
     }
+    const text = (hooks.messages?.() ?? en.room).menu
     const items = progress
-      ? [item('Add the next 50', ICONS.people, run(false)), item('Add the first 50 again', ICONS.again, run(true))]
-      : [item('Add to room queue', ICONS.people, run(false))]
+      ? [item(text.next50, ICONS.people, run(false)), item(text.first50Again, ICONS.again, run(true))]
+      : [item(text.add, ICONS.people, run(false))]
     list.prepend(...items)
   }
 

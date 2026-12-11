@@ -1,8 +1,9 @@
 import { app, ipcMain } from 'electron'
 import { IPC, type AdState, type LyricsQuery } from '../shared/ipc'
 import { PAGE_WRITABLE, playerLayout, type PageWritableKey, type Settings } from '../shared/settings'
-import { broadcast, ctx, showMainWindow, toggleMainWindow } from './context'
+import { broadcast, ctx, fromMain, showMainWindow, toggleMainWindow } from './context'
 import { deleteAllData } from './data'
+import { currentLanguage } from './language'
 import { openExternal } from './external'
 import { discordStatus } from './discord'
 import { getLyrics } from './lyrics'
@@ -27,8 +28,6 @@ const APP_ACTIONS = {
 } as const
 
 /** Only accept messages from our own windows' top frames, never from subframes (ads, embeds). */
-const fromMain = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
-  !!ctx.main && e.sender === ctx.main.webContents && e.senderFrame === ctx.main.webContents.mainFrame
 
 export function setupIpc(): void {
   // Even read-only answers go only to our own page: settings and status are nobody else's business.
@@ -83,7 +82,7 @@ export function setupIpc(): void {
   ipcMain.handle(IPC.palette, (e) => (fromMain(e) ? currentPalette() : null))
   ipcMain.handle(IPC.shortcutStatus, (e) => (fromMain(e) ? shortcutStatus() : null))
   ipcMain.handle(IPC.discordStatus, (e) => (fromMain(e) ? discordStatus() : null))
-  ipcMain.handle(IPC.appInfo, (e) => (fromMain(e) ? { version: app.getVersion(), identity: store.get('auth.identity'), assumeSignedIn: assumeSignedIn() } : null))
+  ipcMain.handle(IPC.appInfo, (e) => (fromMain(e) ? { version: app.getVersion(), identity: store.get('auth.identity'), assumeSignedIn: assumeSignedIn(), language: currentLanguage() } : null))
 
   // Every window (page overlay, mini player) sees settings changes immediately. Window-bounds
   // saves happen on every move/resize and the page doesn't care about them, so skip those.

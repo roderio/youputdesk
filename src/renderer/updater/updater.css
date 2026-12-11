@@ -1,6 +1,6 @@
 :root {
   --accent: #ff4e45;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable", "Segoe UI", "Noto Sans Arabic", system-ui, sans-serif;
   color: #f4f4f6;
   -webkit-font-smoothing: antialiased;
 }
@@ -85,6 +85,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   animation: sweep 1100ms ease-in-out infinite;
 }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+:root[dir=rtl] .fill { transform-origin: right; }
+:root[dir=rtl] .installing .fill::after { animation-name: sweep-rtl; }
+@keyframes sweep-rtl { from { transform: translateX(100%); } to { transform: translateX(-250%); } }
 
 .detail { margin-top: 8px; font-size: 11px; color: rgba(255, 255, 255, 0.45); font-variant-numeric: tabular-nums; min-height: 15px; }
 

@@ -4,6 +4,8 @@
  * steps you out of it (play/pause without control), or is refused with the reason. While you're on your own, controls
  * are yours. Pure.
  */
+import type { Messages } from '../i18n'
+import { en } from '../i18n/en'
 
 export type GateCmd = 'playPause' | 'next' | 'previous' | 'seekBy' | 'seekTo' | 'shuffle' | 'repeat'
 
@@ -42,20 +44,15 @@ export type GateResult =
   | { do: 'backToRoom' }
   | { do: 'blocked'; notice: string }
 
-const NOTICE: Record<Exclude<GateCmd, 'playPause'>, string> = {
-  next: 'Only the host and officers can skip in this room',
-  previous: 'Only the host can go back in this room',
-  seekBy: 'Only the host can seek in this room',
-  seekTo: 'Only the host can seek in this room',
-  shuffle: 'Only the host can shuffle in this room',
-  repeat: 'Only the host can change repeat in this room',
-}
+/** The reason a refused control gives, from the table. */
+const notice = (cmd: Exclude<GateCmd, 'playPause'>, t: Messages['room']): string =>
+  ({ next: t.notice.next, previous: t.notice.previous, seekBy: t.notice.seek, seekTo: t.notice.seek, shuffle: t.notice.shuffle, repeat: t.notice.repeat })[cmd]
 
 /** The order YouTube Music's own repeat button steps through. */
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'queue', queue: 'one', one: 'off' }
 
 /** `arg`: seconds to move by (seekBy) or to (seekTo); ignored otherwise. */
-export function gate(cmd: GateCmd, arg: number, ctx: GateCtx): GateResult {
+export function gate(cmd: GateCmd, arg: number, ctx: GateCtx, t: Messages['room'] = en.room): GateResult {
   if (!ctx.inRoom || !ctx.hasSong) return { do: 'local' }
   // Off the room's song, your controls drive only your own player; Play after a personal pause catches you up.
   if (ctx.away) return cmd === 'playPause' && ctx.away === 'paused' ? { do: 'backToRoom' } : { do: 'local' }
@@ -63,8 +60,8 @@ export function gate(cmd: GateCmd, arg: number, ctx: GateCtx): GateResult {
     if (!ctx.canControl) return { do: 'personalPause' }
     return { do: 'room', message: { t: ctx.playing ? 'pause' : 'play', seq: ctx.seq } }
   }
-  if (cmd === 'next') return ctx.canSkip ? { do: 'room', message: { t: 'skip', seq: ctx.seq } } : { do: 'blocked', notice: NOTICE.next }
-  if (!ctx.canControl) return { do: 'blocked', notice: NOTICE[cmd] }
+  if (cmd === 'next') return ctx.canSkip ? { do: 'room', message: { t: 'skip', seq: ctx.seq } } : { do: 'blocked', notice: notice('next', t) }
+  if (!ctx.canControl) return { do: 'blocked', notice: notice(cmd, t) }
   const seek = (position: number): GateResult => ({
     do: 'room',
     message: { t: 'seek', seq: ctx.seq, position: Math.min(ctx.duration, Math.max(0, position)) },

@@ -4,6 +4,7 @@
  * consent and sign-out pages.
  */
 import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import type { Lang } from '../shared/i18n'
 import { IPC, type DiscordStatus, type PlayerState } from '../shared/ipc'
 import type { Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
@@ -16,7 +17,7 @@ import { setupChime } from './chime'
 import { setupKeys } from './keys'
 import { forceFlagsInPage, NEW_PLAYER_FLAGS } from './player-layout'
 import { mountOverlay, shadowRoots } from './overlay/mount'
-import { readPlayer, videoElement } from './page'
+import { readPlayer, videoElement, ytmLanguage } from './page'
 import { getState, initState, receiveSettings, setState, subscribe, updateSettings } from './store'
 import { setupTheme } from './theme'
 import { setupTransitions } from './transitions'
@@ -94,13 +95,26 @@ function setupZoom(): void {
   subscribe(apply)
 }
 
+/** Tells main which language YouTube Music is in, once it is known and whenever it changes, so "Automatic" can follow it. */
+function watchYtmLanguage(): void {
+  let last: string | null = null
+  const check = () => {
+    const now = ytmLanguage()
+    if (now === null || now === last) return
+    last = now
+    ipcRenderer.send(IPC.ytmLanguage, now)
+  }
+  check()
+  setInterval(check, 3000)
+}
+
 async function start(): Promise<void> {
   const [settings, palette, shortcutStatus, discord, info] = await Promise.all([
     ipcRenderer.invoke(IPC.settingsGet) as Promise<Settings>,
     ipcRenderer.invoke(IPC.palette) as Promise<Palette | null>,
     ipcRenderer.invoke(IPC.shortcutStatus) as Promise<{ failed: ActionId[] }>,
     ipcRenderer.invoke(IPC.discordStatus) as Promise<DiscordStatus>,
-    ipcRenderer.invoke(IPC.appInfo) as Promise<{ version: string; assumeSignedIn?: boolean }>,
+    ipcRenderer.invoke(IPC.appInfo) as Promise<{ version: string; assumeSignedIn?: boolean; language: Lang }>,
   ])
   initState({
     settings,
@@ -120,6 +134,7 @@ async function start(): Promise<void> {
     version: info.version,
     room: IDLE_ROOM,
     signedIn: null,
+    language: info.language,
   })
 
   // New installs get the welcome tour instead; the notes are for people who had the version before.
@@ -129,6 +144,7 @@ async function start(): Promise<void> {
   ipcRenderer.on(IPC.action, (_e, id: Command, arg?: number) => runAction(id, arg))
   ipcRenderer.on(IPC.palette, (_e, p: Palette) => setState({ palette: p }))
   ipcRenderer.on(IPC.shortcutStatus, (_e, s: { failed: ActionId[] }) => setState({ failedShortcuts: s.failed }))
+  ipcRenderer.on(IPC.language, (_e, language: Lang) => setState({ language }))
   ipcRenderer.on(IPC.discordStatus, (_e, d: DiscordStatus) => setState({ discord: d }))
   setupKeys()
   setupZoom()
@@ -145,6 +161,7 @@ async function start(): Promise<void> {
     startPlayerLoop()
     setupTransitions()
     pauseOffscreenSpinners()
+    watchYtmLanguage()
     setupRoomPage(info.assumeSignedIn === true)
     setupRoomSync()
     setupRoomControls()

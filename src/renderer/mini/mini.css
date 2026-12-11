@@ -1,6 +1,6 @@
 :root {
   --accent: #ff4e45;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable", "Segoe UI", "Noto Sans Arabic", system-ui, sans-serif;
   color: #f4f4f6;
   -webkit-font-smoothing: antialiased;
 }
@@ -41,6 +41,8 @@ button:focus-visible, .progress:focus-visible { outline: 2px solid var(--accent)
 .title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .artist { font-size: 12px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
+/* The seek bar, times and play controls keep their left-to-right order, as in YouTube Music itself. */
+.controls, .progress, .times { direction: ltr; }
 .progress { position: relative; height: 14px; margin-top: 14px; cursor: pointer; }
 .progress::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); }
 .fill { position: absolute; left: 0; top: 5px; height: 4px; border-radius: 4px; background: var(--accent); width: 100%; transform-origin: left; transform: scaleX(0); }

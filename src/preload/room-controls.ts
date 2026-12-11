@@ -3,6 +3,7 @@
  * bar. shared/room/gate.ts decides; this carries it out. Also remembers which player changes the app made itself, so
  * the sync loop can tell them from the person's own (media keys, YouTube Music's keyboard shortcuts).
  */
+import type { Messages } from '../shared/i18n'
 import { can } from '../shared/room/members'
 import { gate, type GateCmd, type GateCtx } from '../shared/room/gate'
 import { SEL } from '../shared/selectors'
@@ -10,7 +11,7 @@ import { positionAt } from '../shared/room/playback'
 import { CLICK_MENUS } from './room-click'
 import { barToggle, clickTarget, hookMediaActions, MEDIA_ACTION_EVENT, playerCommand } from './page'
 import { inRoom, openSongPrompt, sendRoom, serverNow, setAway } from './room'
-import { getState, subscribe, toast } from './store'
+import { currentMessages, getState, subscribe, toast } from './store'
 
 type Own = 'pause' | 'play' | 'seek' | 'load'
 /** How long after the app moves the player a change still counts as the app's. */
@@ -53,11 +54,9 @@ export function gateCtx(): GateCtx {
   }
 }
 
-const PAUSED_NOTICE = 'Paused on your own. Press play to catch up with the room'
-
 /** Runs a playback control through the room's rules. True when the room handled it; false: do it as usual. */
 export function roomGate(cmd: GateCmd, arg = 0): boolean {
-  const r = gate(cmd, arg, gateCtx())
+  const r = gate(cmd, arg, gateCtx(), currentMessages().room)
   switch (r.do) {
     case 'local':
       return false
@@ -68,7 +67,7 @@ export function roomGate(cmd: GateCmd, arg = 0): boolean {
       setAway('paused')
       markOwn('pause')
       playerCommand('pause')
-      toast(PAUSED_NOTICE, 'pause')
+      toast(currentMessages().room.notice.paused, 'pause')
       return true
     case 'backToRoom':
       // The sync loop picks it up from here: loads, seeks and plays to where the room is.
@@ -103,14 +102,14 @@ const SONG_STARTERS = [
 const LOCKED_CLASS = 'youputdesk-room-locked'
 /** The next button's own: officers can skip without control. */
 const SKIP_LOCKED_CLASS = 'youputdesk-room-skip-locked'
-const SKIP_TIP: [string, string] = ['ytmusic-player-bar .next-button', 'Only the host and officers can skip in this room']
-const LOCKED_TIP: [string, string][] = [
-  ['ytmusic-player-bar .previous-button', 'Only the host can go back in this room'],
-  ['ytmusic-player-bar .rewind-button', 'Only the host can seek in this room'],
-  ['ytmusic-player-bar .fast-forward-button', 'Only the host can seek in this room'],
-  [PROGRESS_BAR, 'Only the host can seek in this room'],
-  [SEL.shuffleButton, 'Only the host can shuffle in this room'],
-  [SEL.repeatButton, 'Only the host can change repeat in this room'],
+const SKIP_TIP = (t: Messages['room']): [string, string] => ['ytmusic-player-bar .next-button', t.notice.next]
+const LOCKED_TIP = (t: Messages['room']): [string, string][] => [
+  ['ytmusic-player-bar .previous-button', t.notice.previous],
+  ['ytmusic-player-bar .rewind-button', t.notice.seek],
+  ['ytmusic-player-bar .fast-forward-button', t.notice.seek],
+  [PROGRESS_BAR, t.notice.seek],
+  [SEL.shuffleButton, t.notice.shuffle],
+  [SEL.repeatButton, t.notice.repeat],
 ]
 
 const within = (e: Event, selector: string): Element | null => {
@@ -192,12 +191,19 @@ export function setupRoomControls(): void {
   // Controls that are the host's look it, with the reason on hover.
   let locked = false
   let skipLocked = false
+  // What we set on each element, so a tip in another language (the language changed while it showed) still comes off.
+  const tipSet = new WeakMap<Element, string>()
   const tips = (list: [string, string][], on: boolean) => {
     for (const [selector, tip] of list) {
       const el = document.querySelector(selector)
       if (!el) continue
-      if (on) el.setAttribute('title', tip)
-      else if (el.getAttribute('title') === tip) el.removeAttribute('title')
+      if (on) {
+        el.setAttribute('title', tip)
+        tipSet.set(el, tip)
+      } else if (el.getAttribute('title') === tipSet.get(el)) {
+        el.removeAttribute('title')
+        tipSet.delete(el)
+      }
     }
   }
   const mark = () => {
@@ -207,8 +213,9 @@ export function setupRoomControls(): void {
     const skipNow = roomBar && !ctx.canSkip
     document.documentElement.classList.toggle(LOCKED_CLASS, now)
     document.documentElement.classList.toggle(SKIP_LOCKED_CLASS, skipNow)
-    if (now || locked) tips(LOCKED_TIP, now)
-    if (skipNow || skipLocked) tips([SKIP_TIP], skipNow)
+    const t = currentMessages().room
+    if (now || locked) tips(LOCKED_TIP(t), now)
+    if (skipNow || skipLocked) tips([SKIP_TIP(t)], skipNow)
     locked = now
     skipLocked = skipNow
   }

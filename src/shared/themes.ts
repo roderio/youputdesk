@@ -1,3 +1,4 @@
+import { en } from './i18n/en'
 import type { Settings } from './settings'
 
 /**
@@ -27,16 +28,23 @@ export interface Palette {
   surface: string
 }
 
+const NAMES = en.themes.names
+
+/** The built-in themes. Their `name` is the English one; show `themeName` to people. */
 export const BUILT_IN_THEMES: Theme[] = [
-  { id: 'original', name: 'YouTube Music', accent: '#ff0033', background: '#030303', surface: '#212121', text: '#ffffff', original: true },
-  { id: 'dynamic', name: 'Album Art', accent: '#ff4e45', background: '#0b0b10', surface: '#17171f', text: '#ffffff', dynamic: true, radius: 10 },
-  { id: 'amoled', name: 'AMOLED', accent: '#ff3d5a', background: '#000000', surface: '#0d0d0d', text: '#f5f5f5', radius: 8 },
-  { id: 'midnight', name: 'Midnight', accent: '#4cc9f0', background: '#0a0f1e', surface: '#131a2e', text: '#e8eefc', radius: 12 },
-  { id: 'sakura', name: 'Sakura', accent: '#ff8fb8', background: '#170d14', surface: '#24161f', text: '#fbeef4', radius: 14 },
-  { id: 'forest', name: 'Forest', accent: '#6ee7a8', background: '#0a1410', surface: '#13211b', text: '#e9f7ef', radius: 10 },
-  { id: 'sunset', name: 'Sunset', accent: '#ffb347', background: '#1a0f0a', surface: '#2a1a12', text: '#fff3e6', radius: 12 },
-  { id: 'violet', name: 'Violet', accent: '#b388ff', background: '#100b1a', surface: '#1c1530', text: '#f1ebff', radius: 16 },
+  { id: 'original', name: NAMES.original, accent: '#ff0033', background: '#030303', surface: '#212121', text: '#ffffff', original: true },
+  { id: 'dynamic', name: NAMES.dynamic, accent: '#ff4e45', background: '#0b0b10', surface: '#17171f', text: '#ffffff', dynamic: true, radius: 10 },
+  { id: 'amoled', name: NAMES.amoled, accent: '#ff3d5a', background: '#000000', surface: '#0d0d0d', text: '#f5f5f5', radius: 8 },
+  { id: 'midnight', name: NAMES.midnight, accent: '#4cc9f0', background: '#0a0f1e', surface: '#131a2e', text: '#e8eefc', radius: 12 },
+  { id: 'sakura', name: NAMES.sakura, accent: '#ff8fb8', background: '#170d14', surface: '#24161f', text: '#fbeef4', radius: 14 },
+  { id: 'forest', name: NAMES.forest, accent: '#6ee7a8', background: '#0a1410', surface: '#13211b', text: '#e9f7ef', radius: 10 },
+  { id: 'sunset', name: NAMES.sunset, accent: '#ffb347', background: '#1a0f0a', surface: '#2a1a12', text: '#fff3e6', radius: 12 },
+  { id: 'violet', name: NAMES.violet, accent: '#b388ff', background: '#100b1a', surface: '#1c1530', text: '#f1ebff', radius: 16 },
 ]
+
+/** What to call a theme: built-in ones by their entry in `names` (the language's text), your own by the name you gave. */
+export const themeName = (theme: Theme, names: Record<string, string>): string =>
+  BUILT_IN_THEMES.some((b) => b.id === theme.id) ? names[theme.id] ?? theme.name : theme.name
 
 export const FONTS = ['YouTube Sans', 'Inter', 'Segoe UI', 'Roboto', 'Georgia', 'Consolas']
 

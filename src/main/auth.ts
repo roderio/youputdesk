@@ -7,11 +7,17 @@ import { BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { PARTITION } from '../shared/config'
 import { openExternal } from './external'
+import { m, onLanguage } from './language'
 import { isAuthAllowed, isYtm } from './navigation'
 import { store } from './store'
 import { firefoxUA, markFirefox, unmarkFirefox } from './ua'
 
 let authWin: BrowserWindow | null = null
+
+// An open sign-in window follows a language change.
+onLanguage(() => {
+  if (authWin && !authWin.isDestroyed()) authWin.setTitle(m().dialogs.signInTitle)
+})
 
 export function openSignIn(url: string, parent: BrowserWindow): void {
   if (authWin && !authWin.isDestroyed()) {
@@ -25,7 +31,7 @@ export function openSignIn(url: string, parent: BrowserWindow): void {
     parent,
     width: 520,
     height: 720,
-    title: 'Sign in with Google',
+    title: m().dialogs.signInTitle,
     autoHideMenuBar: true,
     webPreferences: {
       partition: PARTITION,

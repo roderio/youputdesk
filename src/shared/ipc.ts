@@ -1,4 +1,5 @@
 /** IPC channel names and payloads shared by main and preloads. */
+import type { Lang } from './i18n'
 import type { ServerMessage } from './room/protocol'
 
 export interface PlayerState {
@@ -67,6 +68,7 @@ export interface DiscordStatus {
 export interface MiniPrefs {
   pinned: boolean
   reduceMotion: boolean
+  language: Lang
 }
 
 /** Updater window state, pushed by main. */
@@ -79,6 +81,7 @@ export interface UpdateStatus {
   total?: number
   bytesPerSecond?: number
   reduceMotion: boolean
+  language: Lang
 }
 
 /** What main tells the page about the room: the relay's messages, plus the connection's ups and downs. */
@@ -91,6 +94,7 @@ export type RoomEvent =
 export interface OfflineStatus {
   /** A retry is loading right now. */
   retrying: boolean
+  language: Lang
 }
 
 export const IPC = {
@@ -144,6 +148,10 @@ export const IPC = {
   roomNoteSet: 'room:note-set',
   /** page → main: whether YouTube Music is signed in (rooms need an account). */
   signedIn: 'page:signed-in',
+  /** page → main: YouTube Music's own interface language (its hl, a string), so "Automatic" can follow it. */
+  ytmLanguage: 'page:ytm-language',
+  /** main → every window: the app's language (a Lang), whenever it changes. */
+  language: 'app:language',
   /** updater window ↔ main */
   updaterStatus: 'updater:status',
   updaterCommand: 'updater:command',

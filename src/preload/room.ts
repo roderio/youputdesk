@@ -7,10 +7,10 @@ import { IPC, type RoomEvent } from '../shared/ipc'
 import { AddInFlight, addedText, MAX_UP_NEXT, type AddedWhat, type Progress, type UpNext } from '../shared/room/adding'
 import type { Away } from '../shared/room/gate'
 import type { ClientMessage, RoomView } from '../shared/room/protocol'
-import type { NewItem } from '../shared/room/types'
+import { MAX_MEMBERS, MAX_QUEUE, type NewItem } from '../shared/room/types'
 import { SEL } from '../shared/selectors'
 import { isSignedIn, readUpNext, type SongTarget } from './page'
-import { getState, setState, subscribe, toast } from './store'
+import { currentMessages, getState, setState, subscribe, toast } from './store'
 
 export interface RoomUi {
   phase: 'idle' | 'connecting' | 'pending' | 'in' | 'reconnecting'
@@ -36,25 +36,33 @@ export const IDLE_ROOM: RoomUi = {
   phase: 'idle', you: null, view: null, serverOffset: 0, error: null, pendingLink: null, away: null, outOfSync: false, songPrompt: null, upNext: null,
 }
 
-const ERRORS: Record<string, string> = {
-  version: 'Update YouputDesk to join this room.',
-  'room-not-found': 'This room has ended.',
-  full: 'This room is full (10 people).',
-  banned: "You can't rejoin this room.",
-  'not-allowed': "You can't do that in this room.",
-  'queue-full': "The room's queue is full (200 songs).",
-  'bad-input': "Something went wrong. Try again.",
-  stale: '',
-  'unknown-member': '',
+/** The text for a relay error code, in the current language. Some codes need no words (the person did nothing wrong). */
+function errorText(code: string): string {
+  const t = currentMessages().room.errors
+  switch (code) {
+    case 'version': return t.version
+    case 'room-not-found': return t.ended
+    case 'full': return t.full(MAX_MEMBERS)
+    case 'banned': return t.banned
+    case 'not-allowed': return t.notAllowed
+    case 'queue-full': return t.queueFull(MAX_QUEUE)
+    case 'stale':
+    case 'unknown-member': return ''
+    default: return t.generic
+  }
 }
 
-const LEFT: Record<Extract<RoomEvent, { t: 'left' }>['reason'], string | null> = {
-  you: null,
-  kicked: 'You were removed from the room.',
-  ended: 'This room has ended.',
-  refused: null,
-  'signed-out': 'You signed out of YouTube Music, so you left the room.',
-  unavailable: "Listening rooms aren't available in this build yet.",
+/** Why the person left, in the current language; null when they chose it or there's nothing to say. */
+function leftText(reason: Extract<RoomEvent, { t: 'left' }>['reason']): string | null {
+  const t = currentMessages().room.errors
+  switch (reason) {
+    case 'kicked': return t.kicked
+    case 'ended': return t.ended
+    case 'signed-out': return t.signedOut
+    case 'unavailable': return t.unavailable
+    case 'you':
+    case 'refused': return null
+  }
 }
 
 const room = (): RoomUi => getState().room
@@ -90,15 +98,10 @@ type Added = Extract<RoomEvent, { t: 'added' }>
 /** The add waiting for the relay's answer: one at a time, so an answer can't be taken for another add. */
 const inFlight = new AddInFlight<{ what: AddedWhat; done?: (r: Added) => void }>()
 
-const REFUSED = {
-  offline: "You're not connected to the room right now. Try again in a moment.",
-  busy: 'Still adding your last songs. Try again in a moment.',
-}
-
 /** Send one add of up to 50 songs; the relay's answer becomes a toast, and `done` hears it first. */
 export function sendAdd(items: NewItem[], what: AddedWhat, opts: { allowDuplicates?: boolean; done?: (r: Added) => void } = {}): void {
   const started = inFlight.start({ what, done: opts.done }, room().phase)
-  if (started !== 'ok') return toast(REFUSED[started], 'info')
+  if (started !== 'ok') return toast(currentMessages().room.adding[started], 'info')
   sendRoom({ t: 'addMany', items, ...(opts.allowDuplicates ? { allowDuplicates: true } : {}) })
 }
 
@@ -106,7 +109,7 @@ function answered(r: Added): void {
   const p = inFlight.answer()
   if (!p) return
   p.done?.(r)
-  toast(addedText(p.what, r), r.added > 0 ? 'people' : 'info')
+  toast(addedText(p.what, r, currentMessages().room), r.added > 0 ? 'people' : 'info')
 }
 
 /** One of main's notes for this room (see IPC.roomNoteGet), or null. */
@@ -165,7 +168,8 @@ function acceptInvite(roomId: string): void {
   if (r.view?.id === roomId && r.phase !== 'idle') return
   if (r.phase !== 'idle') {
     patch({ pendingLink: roomId })
-    toast('Leave this room and join the one you were invited to?', 'people', { label: 'Join', run: () => joinRoom(roomId) })
+    const text = currentMessages().room.invite
+    toast(text.switchPrompt, 'people', { label: text.join, run: () => joinRoom(roomId) })
     return
   }
   patch({ pendingLink: roomId })
@@ -211,7 +215,7 @@ function received(e: RoomEvent): void {
       return patch(offset)
     case 'error': {
       inFlight.error()
-      const text = ERRORS[e.error] ?? ERRORS['bad-input']
+      const text = errorText(e.error)
       if (room().phase === 'in') {
         if (text) toast(text, 'info')
       } else patch({ error: text || null, ...offset })
@@ -223,7 +227,7 @@ function received(e: RoomEvent): void {
       return
     case 'left':
       inFlight.clear()
-      return setState({ room: { ...IDLE_ROOM, pendingLink: room().pendingLink, error: LEFT[e.reason] ?? room().error } })
+      return setState({ room: { ...IDLE_ROOM, pendingLink: room().pendingLink, error: leftText(e.reason) ?? room().error } })
   }
 }
 

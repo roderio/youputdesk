@@ -244,6 +244,18 @@ export function isSignedIn(): boolean | null {
   }
 }
 
+/** YouTube Music's own interface language (its hl, e.g. 'tr'), from its config; null while that isn't known yet. */
+export function ytmLanguage(): string | null {
+  try {
+    return inPage(() => {
+      const value = (window as unknown as { ytcfg?: { get?: (k: string) => unknown } }).ytcfg?.get?.('HL')
+      return typeof value === 'string' && value ? value : null
+    })
+  } catch {
+    return null
+  }
+}
+
 /** The video the player has, and YouTube's verdict on playing it ('OK', 'UNPLAYABLE', 'LOGIN_REQUIRED'…) once known. */
 export function playerVideo(): { videoId: string; playability: string | null } | null {
   try {
