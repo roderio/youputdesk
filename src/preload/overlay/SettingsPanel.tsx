@@ -1,14 +1,12 @@
 import { ipcRenderer } from 'electron'
 import { useState } from 'preact/hooks'
 import { IPC } from '../../shared/ipc'
+import { formatNumber, LANGUAGES, languageSetting } from '../../shared/i18n'
 import { FADE_RANGE, PLAYER_LAYOUTS, playerLayout, UI_SCALES } from '../../shared/settings'
 import { notificationsHelp } from '../../shared/platform'
-import { playChime } from '../chime'
-import { setState, updateSettings, useUi } from '../store'
-import { PRIVACY_TEXT } from './Modals'
-import { Button, Keys, Row, Section, Switch } from './ui'
-
-const seconds = (v: number): string => `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
+import { CHIME_INTERVAL_MS, MAX_CHIMES, playChime } from '../chime'
+import { setState, updateSettings, useT, useUi } from '../store'
+import { Button, fill, Keys, Row, Section, Switch } from './ui'
 
 function FadeSlider({ title, hint, range, value, onChange }: {
   title: string
@@ -17,11 +15,14 @@ function FadeSlider({ title, hint, range, value, onChange }: {
   value: number
   onChange: (v: number) => void
 }) {
+  const t = useT()
+  const lang = useUi((x) => x.language)
+  const shown = formatNumber(lang, value, 1)
   return (
     <Row icon="volume" title={title} hint={hint}>
-      <span class="value">{seconds(value)}</span>
+      <span class="value"><bdi>{t.settings.playback.seconds(shown)}</bdi></span>
       <input type="range" class="hslider" min={range.min} max={range.max} step={FADE_RANGE.step} value={value} aria-label={title}
-        aria-valuetext={`${value} seconds`} onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))} />
+        aria-valuetext={t.settings.playback.secondsSpoken(shown)} onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))} />
     </Row>
   )
 }
@@ -32,152 +33,163 @@ export function SettingsPanel() {
   const play = s.playback
   const discord = useUi((x) => x.discord)
   const version = useUi((x) => x.version)
+  const lang = useUi((x) => x.language)
+  const t = useT()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const percent = (n: number): string => formatNumber(lang, Math.round(n * 100))
 
   return (
     <div class="panel-body settings">
-      <Section title="Playback">
-        <Row icon="play" title="Smooth transitions" hint="When one song leads into the next, the first fades out and the next fades in. Skipping a song stays instant">
-          <Switch checked={play.smoothTransitions} label="Smooth transitions" onChange={(smoothTransitions) => updateSettings('playback', { smoothTransitions })} />
+      <Row icon="globe" title={t.settings.language.title} hint={t.settings.language.hint}>
+        <select class="select" aria-label={t.settings.language.title} value={languageSetting(s.ui.language)}
+          onChange={(e) => updateSettings('ui', { language: languageSetting((e.target as HTMLSelectElement).value) })}>
+          <option value="auto">{t.settings.language.auto}</option>
+          {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+      </Row>
+
+      <Section title={t.settings.playback.title}>
+        <Row icon="play" title={t.settings.playback.smooth.title} hint={t.settings.playback.smooth.hint}>
+          <Switch checked={play.smoothTransitions} label={t.settings.playback.smooth.title} onChange={(smoothTransitions) => updateSettings('playback', { smoothTransitions })} />
         </Row>
         {play.smoothTransitions && (
           <>
-            <FadeSlider title="Fade out" hint="How long a song takes to fade away at its end" range={FADE_RANGE.out} value={play.fadeSeconds}
+            <FadeSlider title={t.settings.playback.fadeOut.title} hint={t.settings.playback.fadeOut.hint} range={FADE_RANGE.out} value={play.fadeSeconds}
               onChange={(fadeSeconds) => updateSettings('playback', { fadeSeconds })} />
-            <FadeSlider title="Fade in" hint="How long the next song takes to reach full volume. 0 s starts it at full volume" range={FADE_RANGE.in}
+            <FadeSlider title={t.settings.playback.fadeIn.title} hint={t.settings.playback.fadeIn.hint} range={FADE_RANGE.in}
               value={play.fadeInSeconds} onChange={(fadeInSeconds) => updateSettings('playback', { fadeInSeconds })} />
           </>
         )}
-        <Row icon="next" title="Skip silence at the end" hint="Moves on as soon as a song has gone quiet in its last seconds, instead of playing the silence">
-          <Switch checked={play.skipSilence} label="Skip silence at the end" onChange={(skipSilence) => updateSettings('playback', { skipSilence })} />
+        <Row icon="next" title={t.settings.playback.skipSilence.title} hint={t.settings.playback.skipSilence.hint}>
+          <Switch checked={play.skipSilence} label={t.settings.playback.skipSilence.title} onChange={(skipSilence) => updateSettings('playback', { skipSilence })} />
         </Row>
       </Section>
 
-      <Section title="Notifications">
-        <Row icon="bell" title="Ad alerts" hint={<>Banner and desktop notification when an ad plays, with a skip shortcut (<Keys accelerator={s.shortcuts.skipAd.accelerator} muted />)</>}>
-          <Switch checked={s.notifications.ads} label="Ad alerts" onChange={(ads) => updateSettings('notifications', { ads })} />
+      <Section title={t.settings.notifications.title}>
+        <Row icon="bell" title={t.settings.notifications.ads.title} hint={fill(t.settings.notifications.ads.hint, { keys: <Keys accelerator={s.shortcuts.skipAd.accelerator} muted /> })}>
+          <Switch checked={s.notifications.ads} label={t.settings.notifications.ads.title} onChange={(ads) => updateSettings('notifications', { ads })} />
         </Row>
-        <Row icon="note" title="Now playing pop-ups" hint="Desktop notification on song change. Shown only while YouputDesk is minimised, in the tray, or behind other windows">
-          <Switch checked={s.notifications.trackChange} label="Now playing pop-ups" onChange={(trackChange) => updateSettings('notifications', { trackChange })} />
+        <Row icon="note" title={t.settings.notifications.trackChange.title} hint={t.settings.notifications.trackChange.hint}>
+          <Switch checked={s.notifications.trackChange} label={t.settings.notifications.trackChange.title} onChange={(trackChange) => updateSettings('notifications', { trackChange })} />
         </Row>
-        <Row title="Test notifications" hint={notificationsHelp(process.platform)}>
-          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'testNotification')}>Send test</Button>
+        <Row title={t.settings.notifications.test.title} hint={notificationsHelp(process.platform, t.settings.notifications.help)}>
+          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'testNotification')}>{t.settings.notifications.test.button}</Button>
         </Row>
       </Section>
 
-      <Section title="Accessibility">
-        <Row icon="bell" title="Skip-ad chime" hint="Plays a chime when an ad can be skipped, then every 5 seconds (up to 6 times) until it's skipped">
-          <Switch checked={a11y.adChime} label="Skip-ad chime" onChange={(adChime) => updateSettings('accessibility', { adChime })} />
+      <Section title={t.settings.accessibility.title}>
+        <Row icon="bell" title={t.settings.accessibility.chime.title} hint={t.settings.accessibility.chime.hint(CHIME_INTERVAL_MS / 1000, MAX_CHIMES)}>
+          <Switch checked={a11y.adChime} label={t.settings.accessibility.chime.title} onChange={(adChime) => updateSettings('accessibility', { adChime })} />
         </Row>
-        <Row icon="volume" title="Chime volume">
-          <span class="value">{Math.round(a11y.chimeVolume * 100)}%</span>
-          <input type="range" class="hslider" min={0} max={1} step={0.05} value={a11y.chimeVolume} aria-label="Chime volume"
-            aria-valuetext={`${Math.round(a11y.chimeVolume * 100)} percent`}
+        <Row icon="volume" title={t.settings.accessibility.chimeVolume.title}>
+          <span class="value"><bdi>{t.common.percent(percent(a11y.chimeVolume))}</bdi></span>
+          <input type="range" class="hslider" min={0} max={1} step={0.05} value={a11y.chimeVolume} aria-label={t.settings.accessibility.chimeVolume.title}
+            aria-valuetext={t.settings.accessibility.chimeVolume.spoken(percent(a11y.chimeVolume))}
             onInput={(e) => updateSettings('accessibility', { chimeVolume: Number((e.target as HTMLInputElement).value) })} />
-          <Button onClick={() => playChime(a11y.chimeVolume)}>Play</Button>
+          <Button onClick={() => playChime(a11y.chimeVolume)}>{t.common.play}</Button>
         </Row>
-        <Row icon="textSize" title="Text and UI size" hint="Zooms YouTube Music and YouputDesk's panels">
-          <select class="select" aria-label="Text and UI size" value={String(a11y.uiScale)}
+        <Row icon="textSize" title={t.settings.accessibility.scale.title} hint={t.settings.accessibility.scale.hint}>
+          <select class="select" aria-label={t.settings.accessibility.scale.title} value={String(a11y.uiScale)}
             onChange={(e) => updateSettings('accessibility', { uiScale: Number((e.target as HTMLSelectElement).value) })}>
             {UI_SCALES.map((v) => (
-              <option key={v} value={String(v)}>{Math.round(v * 100)}%{v === 1 ? ' (default)' : ''}</option>
+              <option key={v} value={String(v)}>{t.settings.accessibility.scale.option(percent(v), v === 1)}</option>
             ))}
           </select>
         </Row>
-        <Row icon="palette" title="High contrast" hint="Brighter text, solid panels and a bold yellow keyboard focus ring">
-          <Switch checked={a11y.highContrast} label="High contrast" onChange={(highContrast) => updateSettings('accessibility', { highContrast })} />
+        <Row icon="palette" title={t.settings.accessibility.contrast.title} hint={t.settings.accessibility.contrast.hint}>
+          <Switch checked={a11y.highContrast} label={t.settings.accessibility.contrast.title} onChange={(highContrast) => updateSettings('accessibility', { highContrast })} />
         </Row>
-        <Row icon="sparkle" title="Reduce motion" hint="Turns off animations and transitions everywhere, including the mini player">
-          <Switch checked={a11y.reduceMotion} label="Reduce motion" onChange={(reduceMotion) => updateSettings('accessibility', { reduceMotion })} />
+        <Row icon="sparkle" title={t.settings.accessibility.motion.title} hint={t.settings.accessibility.motion.hint}>
+          <Switch checked={a11y.reduceMotion} label={t.settings.accessibility.motion.title} onChange={(reduceMotion) => updateSettings('accessibility', { reduceMotion })} />
         </Row>
-        <Row icon="info" title="Screen reader announcements" hint="Announces song changes and when an ad can be skipped (NVDA, Narrator, JAWS)">
-          <Switch checked={a11y.announce} label="Screen reader announcements" onChange={(announce) => updateSettings('accessibility', { announce })} />
+        <Row icon="info" title={t.settings.accessibility.announce.title} hint={t.settings.accessibility.announce.hint}>
+          <Switch checked={a11y.announce} label={t.settings.accessibility.announce.title} onChange={(announce) => updateSettings('accessibility', { announce })} />
         </Row>
       </Section>
 
       <Section
-        title="Discord"
+        title={t.settings.discord.title}
         aside={
           discord.enabled && (
             <span class={`status ${discord.connected ? 'ok' : ''}`}>
-              <span class="dot" /> {discord.connected ? 'Connected' : 'Waiting for Discord…'}
+              <span class="dot" /> {discord.connected ? t.settings.discord.connected : t.settings.discord.waiting}
             </span>
           )
         }
       >
-        <Row icon="chat" title={PRIVACY_TEXT.discord.title} hint={`${PRIVACY_TEXT.discord.hint}. Needs Discord's Activity Privacy → “Share your detected activities” turned on`}>
-          <Switch checked={s.discord.enabled} label="Discord status" onChange={(enabled) => updateSettings('discord', { enabled })} />
+        <Row icon="chat" title={t.privacy.discord.title} hint={t.settings.discord.hint(t.privacy.discord.hint)}>
+          <Switch checked={s.discord.enabled} label={t.settings.discord.switchLabel} onChange={(enabled) => updateSettings('discord', { enabled })} />
         </Row>
-        <Row title="Keep status while paused" hint="Off: the status clears when you pause">
-          <Switch checked={s.discord.showWhenPaused} label="Keep status while paused" onChange={(showWhenPaused) => updateSettings('discord', { showWhenPaused })} />
+        <Row title={t.settings.discord.paused.title} hint={t.settings.discord.paused.hint}>
+          <Switch checked={s.discord.showWhenPaused} label={t.settings.discord.paused.title} onChange={(showWhenPaused) => updateSettings('discord', { showWhenPaused })} />
         </Row>
       </Section>
 
-      <Section title="Privacy">
-        <Row icon="lyrics" title={PRIVACY_TEXT.lyrics.title} hint={PRIVACY_TEXT.lyrics.hint}>
-          <Switch checked={s.privacy.onlineLyrics} label={PRIVACY_TEXT.lyrics.title} onChange={(onlineLyrics) => updateSettings('privacy', { onlineLyrics })} />
+      <Section title={t.settings.privacyTitle}>
+        <Row icon="lyrics" title={t.privacy.lyrics.title} hint={t.privacy.lyrics.hint}>
+          <Switch checked={s.privacy.onlineLyrics} label={t.privacy.lyrics.title} onChange={(onlineLyrics) => updateSettings('privacy', { onlineLyrics })} />
         </Row>
-        <Row title={PRIVACY_TEXT.unison.title} hint={PRIVACY_TEXT.unison.hint}>
+        <Row title={t.privacy.unison.title} hint={t.privacy.unison.hint}>
           <Switch
             checked={s.privacy.onlineLyrics && s.privacy.unison}
             disabled={!s.privacy.onlineLyrics}
-            label={PRIVACY_TEXT.unison.title}
+            label={t.privacy.unison.title}
             onChange={(unison) => updateSettings('privacy', { unison, unisonAsked: true })}
           />
         </Row>
-        <Row icon="people" title={PRIVACY_TEXT.rooms.title} hint={PRIVACY_TEXT.rooms.hint}>
-          <Switch checked={s.privacy.rooms} label={PRIVACY_TEXT.rooms.title} onChange={(rooms) => updateSettings('privacy', { rooms })} />
+        <Row icon="people" title={t.privacy.rooms.title} hint={t.privacy.rooms.hint}>
+          <Switch checked={s.privacy.rooms} label={t.privacy.rooms.title} onChange={(rooms) => updateSettings('privacy', { rooms })} />
         </Row>
-        <Row icon="reset" title={PRIVACY_TEXT.updates.title} hint={PRIVACY_TEXT.updates.hint}>
-          <Switch checked={s.privacy.updateChecks} label={PRIVACY_TEXT.updates.title} onChange={(updateChecks) => updateSettings('privacy', { updateChecks })} />
+        <Row icon="reset" title={t.privacy.updates.title} hint={t.privacy.updates.hint}>
+          <Switch checked={s.privacy.updateChecks} label={t.privacy.updates.title} onChange={(updateChecks) => updateSettings('privacy', { updateChecks })} />
         </Row>
-        <Row icon="lock" title="No tracking" hint="YouputDesk collects no analytics. Its only server is the rooms relay, used just while you're in a listening room. Your settings, lyrics cache and (encrypted) Google sign-in stay on this PC">
-          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'privacyPolicy')}>Privacy policy</Button>
+        <Row icon="lock" title={t.settings.noTracking.title} hint={t.settings.noTracking.hint}>
+          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'privacyPolicy')}>{t.settings.noTracking.button}</Button>
         </Row>
-        <Row icon="delete" title="Delete all my data" hint="Signs you out of Google and erases settings, themes, presets and the lyrics cache. YouputDesk then restarts">
+        <Row icon="delete" title={t.settings.deleteData.title} hint={t.settings.deleteData.hint}>
           {confirmDelete ? (
             <>
-              <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
-              <Button danger onClick={() => ipcRenderer.send(IPC.appAction, 'deleteAllData')}>Delete everything</Button>
+              <Button onClick={() => setConfirmDelete(false)}>{t.common.cancel}</Button>
+              <Button danger onClick={() => ipcRenderer.send(IPC.appAction, 'deleteAllData')}>{t.settings.deleteData.confirm}</Button>
             </>
           ) : (
-            <Button danger onClick={() => setConfirmDelete(true)}>Delete…</Button>
+            <Button danger onClick={() => setConfirmDelete(true)}>{t.settings.deleteData.ask}</Button>
           )}
         </Row>
       </Section>
 
-      <Section title="Window">
-        <Row icon="window" title="Keep playing in the tray when closed" hint="Right-click the tray icon to quit">
-          <Switch checked={s.tray.closeToTray} label="Close to tray" onChange={(closeToTray) => updateSettings('tray', { closeToTray })} />
+      <Section title={t.settings.window.title}>
+        <Row icon="window" title={t.settings.window.tray.title} hint={t.settings.window.tray.hint}>
+          <Switch checked={s.tray.closeToTray} label={t.settings.window.tray.label} onChange={(closeToTray) => updateSettings('tray', { closeToTray })} />
         </Row>
-        <Row icon="mini" title="Mini player" hint={<>Right-click the tray icon, or press <Keys accelerator={s.shortcuts.miniPlayer.accelerator} muted />. Drag it anywhere to keep it there</>}>
-          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'miniPlayer')}>Open</Button>
+        <Row icon="mini" title={t.settings.window.mini.title} hint={fill(t.settings.window.mini.hint, { keys: <Keys accelerator={s.shortcuts.miniPlayer.accelerator} muted /> })}>
+          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'miniPlayer')}>{t.common.open}</Button>
         </Row>
-        <Row title="Mini player position" hint="Put it back above the tray icon">
-          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'resetMiniPosition')}>Reset</Button>
+        <Row title={t.settings.window.miniPosition.title} hint={t.settings.window.miniPosition.hint}>
+          <Button onClick={() => ipcRenderer.send(IPC.appAction, 'resetMiniPosition')}>{t.common.reset}</Button>
         </Row>
-        <Row icon="bolt" title="Performance mode" hint="Turns off blur, animations and the visualizer">
-          <Switch checked={s.ui.performanceMode} label="Performance mode" onChange={(performanceMode) => updateSettings('ui', { performanceMode })} />
+        <Row icon="bolt" title={t.common.performanceMode} hint={t.common.performanceHint}>
+          <Switch checked={s.ui.performanceMode} label={t.common.performanceMode} onChange={(performanceMode) => updateSettings('ui', { performanceMode })} />
         </Row>
-        <Row icon="play" title="Player layout" hint="The new player puts the controls in the middle. Changes the next time YouTube Music loads">
-          <select class="select" aria-label="Player layout" value={s.ui.playerLayout}
+        <Row icon="play" title={t.settings.window.layout.title} hint={t.settings.window.layout.hint}>
+          <select class="select" aria-label={t.settings.window.layout.title} value={s.ui.playerLayout}
             onChange={(e) => updateSettings('ui', { playerLayout: playerLayout((e.target as HTMLSelectElement).value) })}>
-            {PLAYER_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+            {PLAYER_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{t.settings.window.layout.options[l.id]}</option>)}
           </select>
         </Row>
       </Section>
 
-      <Section title="Help">
-        <Row icon="note" title="What's new" hint="What changed in recent versions">
-          <Button onClick={() => setState({ whatsNew: true, panel: null })}>Show</Button>
+      <Section title={t.settings.help.title}>
+        <Row icon="note" title={t.settings.help.whatsNew.title} hint={t.settings.help.whatsNew.hint}>
+          <Button onClick={() => setState({ whatsNew: true, panel: null })}>{t.common.show}</Button>
         </Row>
-        <Row icon="sparkle" title="Welcome tour" hint="See what YouputDesk adds to YouTube Music">
-          <Button onClick={() => setState({ welcome: true, panel: null })}>Show</Button>
+        <Row icon="sparkle" title={t.settings.help.welcome.title} hint={t.settings.help.welcome.hint}>
+          <Button onClick={() => setState({ welcome: true, panel: null })}>{t.common.show}</Button>
         </Row>
-        <Row icon="keyboard" title="All shortcuts" hint={<Keys accelerator={s.shortcuts.cheatSheet.accelerator} muted />}>
-          <Button onClick={() => setState({ cheatSheet: true, panel: null })}>Show</Button>
+        <Row icon="keyboard" title={t.settings.help.shortcuts.title} hint={<Keys accelerator={s.shortcuts.cheatSheet.accelerator} muted />}>
+          <Button onClick={() => setState({ cheatSheet: true, panel: null })}>{t.common.show}</Button>
         </Row>
-        <Row icon="info" title={`YouputDesk ${version}`} hint="Sign-in options: press Alt, then App → Sign-in identity" />
+        <Row icon="info" title={t.settings.help.about(version)} hint={t.settings.help.signIn} />
       </Section>
     </div>
   )

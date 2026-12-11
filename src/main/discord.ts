@@ -4,6 +4,7 @@ import { DISCORD_CLIENT_ID } from '../shared/config'
 import { IPC, type DiscordStatus, type PlayerState } from '../shared/ipc'
 import { presenceButtons, presenceSong, presenceVisible } from '../shared/room/presence'
 import { broadcast } from './context'
+import { currentLanguage, m, onLanguage } from './language'
 import { player } from './player'
 import { currentRoom, roomEvents } from './room'
 import { store } from './store'
@@ -93,7 +94,7 @@ async function update(): Promise<void> {
   // During a room's ad the song stands still, so it reads as waiting rather than paused.
   const waiting = !!song?.waiting
   const key = show
-    ? `${song.videoId}|${song.playing}|${Math.round(song.position / 5)}|${waiting}|${room ? `${room.roomId}|${room.mode}` : ''}`
+    ? `${currentLanguage()}|${song.videoId}|${song.playing}|${Math.round(song.position / 5)}|${waiting}|${room ? `${room.roomId}|${room.mode}` : ''}`
     : 'clear'
   if (key === lastKey) return
   lastKey = key
@@ -103,17 +104,18 @@ async function update(): Promise<void> {
       return
     }
     const now = Date.now()
-    const status = waiting ? `Waiting for an ad · ${song.artist}` : song.playing ? song.artist : `Paused · ${song.artist}`
+    const t = m().discord
+    const status = waiting ? t.waiting(song.artist) : song.playing ? song.artist : t.paused(song.artist)
     await user.setActivity({
       type: LISTENING,
-      details: trim(song.title, 'Unknown song'),
-      state: trim(status, 'Unknown artist'),
+      details: trim(song.title, t.unknownSong),
+      state: trim(status, t.unknownArtist),
       largeImageKey: coverImage(song),
-      largeImageText: trim(song.playing ? song.album || song.title : `Paused · ${song.title}`, 'YouTube Music'),
+      largeImageText: trim(song.playing ? song.album || song.title : t.paused(song.title), 'YouTube Music'),
       ...(song.playing && song.duration
         ? { startTimestamp: now - song.position * 1000, endTimestamp: now + (song.duration - song.position) * 1000 }
         : {}),
-      buttons: presenceButtons(room, song.videoId),
+      buttons: presenceButtons(room, song.videoId, m().room),
     })
   } catch (err) {
     console.warn('[YouputDesk] Discord status update failed:', err instanceof Error ? err.message : err)
@@ -127,6 +129,8 @@ function scheduleUpdate(): void {
 }
 
 export function setupDiscord(): void {
+  // The language is part of the status key, so a change rewrites the text and the buttons.
+  onLanguage(scheduleUpdate)
   player.on('track', scheduleUpdate)
   player.on('playback', scheduleUpdate)
   player.on('ad', scheduleUpdate)

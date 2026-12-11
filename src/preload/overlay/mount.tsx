@@ -4,9 +4,10 @@
  * and the overlay (drawer, modals, banners) floating above the page.
  */
 import { render } from 'preact'
+import { isRtl } from '../../shared/i18n'
 import { SEL } from '../../shared/selectors'
 import { registerClickThrough } from '../ads'
-import { getState, setState, subscribe, useUi } from '../store'
+import { getState, setState, subscribe, useT, useUi } from '../store'
 import { accentOf } from '../theme'
 import { AdBanner, Announcer, RoomBars, Toasts } from './Ambient'
 import { EqPanel } from './EqPanel'
@@ -22,6 +23,7 @@ import { keepTypingInside } from './typing'
 import { STYLES } from './styles'
 
 function Drawer() {
+  const t = useT()
   const panel = useUi((s) => s.panel)
   // Keep the last panel rendered while the drawer slides out.
   const shown = panel ?? lastPanel
@@ -33,10 +35,10 @@ function Drawer() {
           <button type="button" role="tab" key={p.id} aria-selected={shown === p.id} class={`tab ${shown === p.id ? 'active' : ''}`}
             onClick={() => setState({ panel: p.id, draftTheme: null })}>
             <Icon name={p.icon} size={18} />
-            <span>{p.label}</span>
+            <span>{t.toolbar.panels[p.id]}</span>
           </button>
         ))}
-        <button type="button" class="tab close" aria-label="Close (Esc)" data-tip="Close · Esc" onClick={() => setState({ panel: null, draftTheme: null })}>
+        <button type="button" class="tab close" aria-label={t.toolbar.closeLabel} data-tip={t.toolbar.closeTip} onClick={() => setState({ panel: null, draftTheme: null })}>
           <Icon name="close" size={18} />
         </button>
       </nav>
@@ -88,7 +90,8 @@ function FallbackLauncher() {
 /** Our shadow roots, for the isolated-world debug handle (closed to YouTube's page scripts). */
 export const shadowRoots: ShadowRoot[] = []
 
-function makeRoot(tag: string, hostStyle: string): ShadowRoot {
+/** The host's inline style; sides that belong to YouTube Music's top bar get it in YouTube Music's direction. */
+function makeRoot(tag: string, hostStyle: string, ytmSide?: { ltr: string; rtl: string; value: string }): ShadowRoot {
   const host = document.createElement(tag)
   host.setAttribute('style', hostStyle)
   const shadow = host.attachShadow({ mode: 'closed' })
@@ -104,9 +107,22 @@ function makeRoot(tag: string, hostStyle: string): ShadowRoot {
     host.classList.toggle('perf', s.settings.ui.performanceMode)
     host.classList.toggle('hc', s.settings.accessibility.highContrast)
     host.classList.toggle('rm', s.settings.accessibility.reduceMotion)
+    host.lang = s.language
+    host.dir = isRtl(s.language) ? 'rtl' : 'ltr'
   }
   sync()
   subscribe(sync)
+  // The drawer sits on the side YouTube Music uses, which follows its own direction and not our language.
+  const ytm = () => {
+    const rtl = document.documentElement.dir === 'rtl'
+    host.classList.toggle('ytm-rtl', rtl)
+    if (ytmSide) {
+      host.style.removeProperty(rtl ? ytmSide.ltr : ytmSide.rtl)
+      host.style.setProperty(rtl ? ytmSide.rtl : ytmSide.ltr, ytmSide.value)
+    }
+  }
+  ytm()
+  new MutationObserver(ytm).observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] })
   return shadow
 }
 
@@ -117,10 +133,10 @@ export function mountOverlay(): void {
 
   registerClickThrough((on) => overlay.host.classList.toggle('click-through', on))
 
-  const toolbar = makeRoot('youputdesk-toolbar', 'display:flex;align-items:center;margin-right:8px')
+  const toolbar = makeRoot('youputdesk-toolbar', 'display:flex;align-items:center', { ltr: 'margin-right', rtl: 'margin-left', value: '8px' })
   render(<Toolbar />, toolbar)
 
-  const fallback = makeRoot('youputdesk-fallback', 'position:fixed;top:12px;right:180px;z-index:2147483001;display:none')
+  const fallback = makeRoot('youputdesk-fallback', 'position:fixed;top:12px;z-index:2147483001;display:none', { ltr: 'right', rtl: 'left', value: '180px' })
   document.documentElement.append(fallback.host)
   render(<FallbackLauncher />, fallback)
 

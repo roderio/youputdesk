@@ -16,7 +16,7 @@ import { readAdInfo } from './ads'
 import { loadVideo, playerCommand, playerVideo, readPlayer } from './page'
 import { clearSongClick, gateCtx, lastSongClick, markOwn, ownRecently, personActedRecently, roomGate } from './room-controls'
 import { inRoom, openSongPrompt, sendRoom, serverNow, setAway, setOutOfSync } from './room'
-import { getState, subscribe, toast } from './store'
+import { currentMessages, getState, subscribe, toast } from './store'
 
 /** After this long without the room's song in the player, this person sits the song out. */
 const CANT_PLAY_MS = 10_000
@@ -33,7 +33,6 @@ const AFTER_AD_MS = 4_000
 /** Near the end of a song, YouTube Music's own moves (stopping, autoplay) are the song ending, not the person. */
 const END_MARGIN_S = 3
 
-const CANT_PLAY_TEXT = "This song isn't available on your account. You'll rejoin at the next one."
 
 interface Memory {
   roomId: string
@@ -125,7 +124,7 @@ function checkCantPlay(m: Memory, seq: number, videoId: string): boolean {
   m.sittingOut = seq
   setOutOfSync(true)
   sendRoom({ t: 'cantPlay', seq })
-  toast(CANT_PLAY_TEXT, 'info')
+  toast(currentMessages().room.cantPlay, 'info')
   return true
 }
 

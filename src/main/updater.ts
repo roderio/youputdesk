@@ -9,6 +9,7 @@ import { app, dialog } from 'electron'
 import updater from 'electron-updater'
 import { allows } from '../shared/settings'
 import { ctx, showMainWindow } from './context'
+import { m } from './language'
 import { showUpdateDownloading, showUpdateReady } from './notifications'
 import { closeSplash, openSplash, sendSplash } from './splash'
 import { store } from './store'
@@ -109,12 +110,13 @@ export function restartToUpdate(): void {
 }
 
 async function promptRestart(version: string): Promise<void> {
+  const t = m().dialogs.updates
   const options: Electron.MessageBoxOptions = {
     type: 'info',
     title: 'YouputDesk',
-    message: `YouputDesk ${version} is ready`,
-    detail: 'Restart now to update, or it installs next time you open YouputDesk.',
-    buttons: ['Restart now', 'Later'],
+    message: t.readyMessage(version),
+    detail: t.readyDetail,
+    buttons: [t.restartNow, t.later],
     defaultId: 0,
     cancelId: 1,
   }
@@ -214,12 +216,13 @@ function runFakeUpdate(onDone: () => void): void {
 export async function checkForUpdatesNow(): Promise<void> {
   const show = (message: string, detail?: string) =>
     ctx.main ? dialog.showMessageBox(ctx.main, { type: 'info', title: 'YouputDesk', message, detail }) : dialog.showMessageBox({ type: 'info', message, detail })
+  const t = m().dialogs.updates
   if (!canUpdate()) {
-    await show('Updates are automatic only in the installed app.', 'Get the latest version from github.com/roderio/youputdesk/releases.')
+    await show(t.portable, t.portableDetail)
     return
   }
   if (!allows(store.store, 'updateChecks')) {
-    await show('Automatic updates are off.', 'Turn them on in Settings → Privacy.')
+    await show(t.off, t.offDetail)
     return
   }
   if (downloadedVersion) {
@@ -230,7 +233,7 @@ export async function checkForUpdatesNow(): Promise<void> {
   const version = await check()
   if (!version) {
     manualCheck = false
-    await show(`You're up to date (${app.getVersion()}).`)
+    await show(t.upToDate(app.getVersion()))
   } else if (downloadedVersion !== version) {
     // We'll ask about restarting once it has downloaded.
     showUpdateDownloading(version)

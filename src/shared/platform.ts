@@ -19,11 +19,9 @@ export const defaultCloseToTray = (platform: string): boolean => !isLinux(platfo
 /** Window icons: .ico on Windows, PNG elsewhere. */
 export const windowIconName = (platform: string): 'icon.ico' | 'icon.png' => (isLinux(platform) ? 'icon.png' : 'icon.ico')
 
-/** Where to look when test notifications don't show up. */
-export const notificationsHelp = (platform: string): string =>
-  isLinux(platform)
-    ? "Nothing appears? Check your desktop's notification settings, and Do not disturb"
-    : 'Nothing appears? Check Windows Settings → System → Notifications, and Do not disturb'
+/** Where to look when test notifications don't show up. `help` is the text for each system. */
+export const notificationsHelp = (platform: string, help: { linux: string; windows: string }): string =>
+  isLinux(platform) ? help.linux : help.windows
 
 /**
  * Whether to tell the user, once, that Chromium is running without its sandbox. On Linux that happens when

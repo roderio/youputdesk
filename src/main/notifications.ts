@@ -2,6 +2,7 @@
 import { net, nativeImage, Notification } from 'electron'
 import { prettyAccelerator } from '../shared/shortcuts'
 import { assetImage, isMainFocused, sendAction, showMainWindow } from './context'
+import { m } from './language'
 import { player } from './player'
 import { store } from './store'
 
@@ -35,18 +36,21 @@ async function artIcon(url: string) {
 export function showTestNotification(): void {
   if (!Notification.isSupported()) return
   const s = player.state
-  const body = s?.title && !s.ad ? `Now playing: ${s.title}${s.artist ? ` · ${s.artist}` : ''}` : 'Notifications are working.'
+  const t = m().notifications
+  const body = s?.title && !s.ad ? t.nowPlaying(`${s.title}${s.artist ? ` · ${s.artist}` : ''}`) : t.working
   show('YouputDesk', body, showMainWindow)
 }
 
 /** A downloaded update. Shown even with the window focused: it's a one-off and there's no in-page banner for it. */
 export function showUpdateReady(version: string, onClick: () => void): void {
-  show('Update ready', `YouputDesk ${version} installs next time you open the app. Click to restart now.`, onClick)
+  const t = m().notifications
+  show(t.updateReadyTitle, t.updateReady(version), onClick)
 }
 
 /** After "Check for updates" found one; we ask about restarting once it's downloaded. */
 export function showUpdateDownloading(version: string): void {
-  show('Downloading update', `YouputDesk ${version} is downloading. We'll let you know when it's ready.`, showMainWindow)
+  const t = m().notifications
+  show(t.downloadingTitle, t.downloading(version), showMainWindow)
 }
 
 export function setupNotifications(): void {
@@ -58,10 +62,11 @@ export function setupNotifications(): void {
     }
     if (!store.get('notifications.ads') || isMainFocused()) return
     const keys = skipKeys()
+    const t = m().notifications
     if (ad.skippable) {
-      show('You can skip this ad', keys ? `Press ${keys} or click here to skip.` : 'Click here to skip.', () => sendAction('skipAd'))
+      show(t.canSkipTitle, keys ? t.canSkipKeys(keys) : t.canSkip, () => sendAction('skipAd'))
     } else {
-      show('Ad playing', keys ? `We'll tell you when you can skip it (${keys}).` : "We'll tell you when you can skip it.", showMainWindow)
+      show(t.adTitle, keys ? t.adKeys(keys) : t.ad, showMainWindow)
     }
   })
 

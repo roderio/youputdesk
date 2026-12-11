@@ -12,7 +12,7 @@ import { backoff } from '../shared/room/backoff'
 import { relayAddress } from '../shared/room/links'
 import { isFinalRefusal, parseClientMessage, PROTOCOL_VERSION, type ClientMessage, type RoomView, type ServerMessage } from '../shared/room/protocol'
 import { allows } from '../shared/settings'
-import { ctx } from './context'
+import { ctx, fromMain } from './context'
 import { store } from './store'
 
 const PING_MS = 20_000
@@ -182,8 +182,6 @@ function command(raw: unknown): void {
 }
 
 /** Only our own page's top frame may drive the room. */
-const fromMain = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
-  !!ctx.main && e.sender === ctx.main.webContents && e.senderFrame === ctx.main.webContents.mainFrame
 
 export function setupRoom(): void {
   ipcMain.on(IPC.roomJoin, (e, roomId: unknown) => {

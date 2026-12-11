@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks'
 import { ACTION_IDS, ACTIONS, defaultBindings, eventToAccelerator, findConflicts, isSafeGlobal, normalize, type ActionId } from '../../shared/shortcuts'
 import { superKeyName } from '../../shared/platform'
-import { setState, toast, updateSettings, useUi } from '../store'
+import { setState, toast, updateSettings, useT, useUi } from '../store'
 import { Icon } from './icons'
-import { Button, Keys } from './ui'
+import { Button, fill, Keys } from './ui'
 
 /** Click, press a combo, done. Esc cancels, Backspace clears. */
 function Recorder({ id, onDone }: { id: ActionId; onDone: () => void }) {
+  const t = useT()
   const bindings = useUi((s) => s.settings.shortcuts)
   useEffect(() => {
     setState({ recording: true })
@@ -29,10 +30,11 @@ function Recorder({ id, onDone }: { id: ActionId; onDone: () => void }) {
       setState({ recording: false })
     }
   }, [id])
-  return <span class="keys recording">Press keys… <small>Esc to cancel</small></span>
+  return <span class="keys recording">{t.shortcuts.recording} <small>{t.shortcuts.cancelHint}</small></span>
 }
 
 export function ShortcutsPanel() {
+  const t = useT()
   const bindings = useUi((s) => s.settings.shortcuts)
   const failed = useUi((s) => s.failedShortcuts)
   const [editing, setEditing] = useState<ActionId | null>(null)
@@ -43,32 +45,32 @@ export function ShortcutsPanel() {
   return (
     <div class="panel-body shortcuts">
       <p class="lead">
-        Click a shortcut to change it. Turn on <Icon name="globe" size={14} /> <b>Global</b> to make it work even when YouputDesk is in the background.
+        {fill(t.shortcuts.lead, { global: <><Icon name="globe" size={14} /> <b>{t.shortcuts.globalName}</b></> })}
       </p>
       {groups.map((group) => (
         <section class="section" key={group}>
-          <div class="section-head"><h3>{group}</h3></div>
+          <div class="section-head"><h3>{t.shortcuts.groups[group]}</h3></div>
           {ACTION_IDS.filter((id) => ACTIONS[id].group === group).map((id) => {
             const b = bindings[id]
             const others = conflictWith(id)
             const problem = others.length
-              ? `Also used by “${ACTIONS[others[0]].label}”`
+              ? t.shortcuts.alsoUsed(t.shortcuts.actions[others[0]])
               : failed.includes(id) && b.global
-                ? 'Another app is already using this combo'
+                ? t.shortcuts.taken
                 : b.global && b.accelerator && !isSafeGlobal(b.accelerator)
-                  ? `Global shortcuts need Ctrl, Alt or ${superKeyName(process.platform)}`
+                  ? t.shortcuts.needsModifier(superKeyName(process.platform))
                   : ''
             return (
               <div class={`shortcut ${problem ? 'has-problem' : ''}`} key={id}>
                 <div class="shortcut-label">
-                  {ACTIONS[id].label}
+                  {t.shortcuts.actions[id]}
                   {problem && <div class="problem"><Icon name="warning" size={14} /> {problem}</div>}
                 </div>
-                <button type="button" class="keys-btn" onClick={() => setEditing(editing === id ? null : id)} aria-label={`Change shortcut for ${ACTIONS[id].label}`}>
+                <button type="button" class="keys-btn" onClick={() => setEditing(editing === id ? null : id)} aria-label={t.shortcuts.change(t.shortcuts.actions[id])}>
                   {editing === id ? <Recorder id={id} onDone={() => setEditing(null)} /> : <Keys accelerator={b.accelerator} />}
                 </button>
                 <button type="button" class={`global-toggle ${b.global ? 'on' : ''}`} aria-pressed={b.global}
-                  data-tip={b.global ? 'Global: works everywhere' : 'Only while YouputDesk is focused'}
+                  data-tip={b.global ? t.shortcuts.globalOn : t.shortcuts.globalOff}
                   onClick={() => updateSettings('shortcuts', { [id]: { ...b, global: !b.global } })}>
                   <Icon name="globe" size={16} />
                 </button>
@@ -78,8 +80,8 @@ export function ShortcutsPanel() {
         </section>
       ))}
       <div class="actions">
-        <Button icon="reset" onClick={() => { updateSettings('shortcuts', defaultBindings()); toast('Shortcuts reset to defaults', 'reset') }}>
-          Reset to defaults
+        <Button icon="reset" onClick={() => { updateSettings('shortcuts', defaultBindings()); toast(t.shortcuts.resetDone, 'reset') }}>
+          {t.shortcuts.resetAll}
         </Button>
       </div>
     </div>

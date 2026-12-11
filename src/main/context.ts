@@ -10,6 +10,10 @@ export const ctx = {
   quitting: false,
 }
 
+/** True when an IPC message came from the main window's top frame (the YouTube Music page), not another window or frame. */
+export const fromMain = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
+  !!ctx.main && e.sender === ctx.main.webContents && e.senderFrame === ctx.main.webContents.mainFrame
+
 /** Commands the page understands: every shortcut action, plus seeking to an absolute position (seconds). */
 export type PageCommand = ActionId | 'seekTo'
 

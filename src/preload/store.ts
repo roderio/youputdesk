@@ -1,6 +1,7 @@
 /** Overlay state: one small store shared by the toolbar, panels and background features. */
 import { ipcRenderer } from 'electron'
 import { useEffect, useState } from 'preact/hooks'
+import { messages, type Lang, type Messages } from '../shared/i18n'
 import { IPC, type AdState, type DiscordStatus, type PlayerState } from '../shared/ipc'
 import type { PageWritableKey, Settings } from '../shared/settings'
 import type { ActionId } from '../shared/shortcuts'
@@ -40,6 +41,8 @@ export interface UiState {
   room: RoomUi
   /** YouTube Music has a signed-in account; null until known. */
   signedIn: boolean | null
+  /** The app's language, worked out by main. */
+  language: Lang
 }
 
 let state: UiState
@@ -71,6 +74,14 @@ export function useUi<T>(select: (s: UiState) => T): T {
   }, [])
   return value
 }
+
+/** The text in the app's language, for components. Re-renders when the language changes. */
+export function useT(): Messages {
+  return messages(useUi((s) => s.language))
+}
+
+/** The text in the app's language, for code outside components. */
+export const currentMessages = (): Messages => messages(state.language)
 
 /** Writes in flight per section. While a slider is dragged, main's echoes of older values must not snap it back. */
 const pending = new Map<string, number>()

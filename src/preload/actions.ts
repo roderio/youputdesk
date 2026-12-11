@@ -5,7 +5,8 @@ import type { ActionId } from '../shared/shortcuts'
 import { skipAd } from './ads'
 import { changeVolume, clickRating, clickToggle, playerCommand, readPlayer, readToggles } from './page'
 import { roomGate } from './room-controls'
-import { getState, openPanel, setState, toast, updateSettings } from './store'
+import { formatNumber } from '../shared/i18n'
+import { currentMessages, getState, openPanel, setState, toast, updateSettings } from './store'
 
 export type Command = ActionId | 'seekTo'
 
@@ -14,6 +15,7 @@ const SEEK_STEP = 10
 
 export function runAction(id: Command, arg?: number): void {
   const s = getState()
+  const t = currentMessages()
   switch (id) {
     // In a listening room these (and shuffle and repeat) go through the room's rules first (who can control); outside
     // one, roomGate says no.
@@ -38,15 +40,15 @@ export function runAction(id: Command, arg?: number): void {
     case 'volumeUp':
     case 'volumeDown': {
       const v = changeVolume(id === 'volumeUp' ? VOLUME_STEP : -VOLUME_STEP)
-      if (v !== null) toast(`Volume ${v}%`, 'volume')
+      if (v !== null) toast(t.toasts.volume(t.common.percent(formatNumber(s.language, v))), 'volume')
       break
     }
     case 'like':
     case 'dislike': {
       const was = readPlayer()?.liked
-      if (!clickRating(id)) toast('Play a song first', 'info')
-      else if (id === 'like') toast(was === 'like' ? 'Removed from Liked music' : 'Added to Liked music', 'thumbUp')
-      else toast(was === 'dislike' ? 'Dislike removed' : 'Disliked', 'thumbDown')
+      if (!clickRating(id)) toast(t.toasts.playFirst, 'info')
+      else if (id === 'like') toast(was === 'like' ? t.toasts.unliked : t.toasts.liked, 'thumbUp')
+      else toast(was === 'dislike' ? t.toasts.undisliked : t.toasts.disliked, 'thumbDown')
       break
     }
     case 'shuffle':
@@ -54,30 +56,30 @@ export function runAction(id: Command, arg?: number): void {
       // In a room, the room's shuffle and repeat (with control); on your own or outside a room, YouTube Music's.
       if (roomGate(id)) break
       if (!clickToggle(id)) {
-        toast('Play a song first', 'info')
+        toast(t.toasts.playFirst, 'info')
         break
       }
       // YTM updates the button a moment after the click.
       setTimeout(() => {
         const { shuffle, repeat } = readToggles()
-        if (id === 'repeat') toast(repeat === 'one' ? 'Repeat one' : repeat === 'all' ? 'Repeat all' : 'Repeat off', 'repeat')
-        else toast(shuffle === null ? 'Queue shuffled' : shuffle ? 'Shuffle on' : 'Shuffle off', 'shuffle')
+        if (id === 'repeat') toast(repeat === 'one' ? t.toasts.repeatOne : repeat === 'all' ? t.toasts.repeatAll : t.toasts.repeatOff, 'repeat')
+        else toast(shuffle === null ? t.toasts.shuffled : shuffle ? t.toasts.shuffleOn : t.toasts.shuffleOff, 'shuffle')
       }, 300)
       break
     }
     case 'skipAd':
-      if (!s.ad.active) toast('No ad playing', 'info')
+      if (!s.ad.active) toast(t.toasts.noAd, 'info')
       else
         skipAd().then((result) => {
-          if (result === 'skipped') toast('Ad skipped', 'next')
-          else if (result === 'not-skippable') toast("This ad can't be skipped yet", 'info')
-          else toast("Couldn't skip this ad. Try YouTube's own Skip button.", 'warning')
+          if (result === 'skipped') toast(t.toasts.adSkipped, 'next')
+          else if (result === 'not-skippable') toast(t.toasts.adNotSkippable, 'info')
+          else toast(t.toasts.adFailed, 'warning')
         })
       break
     case 'toggleEq': {
       const enabled = !s.settings.eq.enabled
       updateSettings('eq', { enabled })
-      toast(enabled ? 'Equalizer on' : 'Equalizer off', 'eq')
+      toast(enabled ? t.toasts.eqOn : t.toasts.eqOff, 'eq')
       break
     }
     case 'openEqualizer':

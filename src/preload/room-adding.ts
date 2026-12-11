@@ -11,12 +11,11 @@ import { closeMenu, readMenuTarget, type SongTarget } from './page'
 import { getNote, inRoom, sendAdd, sendRoom, setNote } from './room'
 import { clearSongClick } from './room-controls'
 import { watchMenus, type MenuHooks } from './room-menu'
-import { getState, subscribe, toast } from './store'
+import { currentMessages, getState, subscribe, toast } from './store'
 import { fetchPlaylistPage, fetchSong } from './ytm-api'
 
-const LIST_FAILED = "Couldn't get that playlist's songs from YouTube Music."
-const SONG_FAILED = "Couldn't get that song from YouTube Music."
-const ALREADY = "Those songs are already in the room's queue."
+/** The adding messages in the current language. */
+const msg = () => currentMessages().room.adding
 /** Liked songs can run to thousands; this far in is far enough to look for the next 50. */
 const MAX_SOURCE = 10_000
 
@@ -26,7 +25,7 @@ const waiting = (): Set<string> => new Set(getState().room.view?.queue.map((q) =
 /** Add one song, looked up by its ID unless the caller already has it (the song that's playing). */
 export async function addSong(videoId: string, known?: NewItem): Promise<void> {
   const item = known ?? parseSong(await fetchSong(videoId))
-  if (!item) return toast(SONG_FAILED, 'warning')
+  if (!item) return toast(msg().songFailed, 'warning')
   if (!inRoom()) return
   sendAdd([item], { kind: 'song', title: item.title, from: 0, reachedEnd: true, count: 1 })
 }
@@ -46,7 +45,7 @@ function sendBatch(source: NewItem[], from: number, more: boolean, opts: { key: 
   const after = end ? 0 : batch.next
   if (batch.items.length === 0) {
     save(after)
-    return toast(source.length > 0 ? ALREADY : 'There are no songs to add.', 'info')
+    return toast(source.length > 0 ? msg().already : msg().noSongs, 'info')
   }
   sendAdd(batch.items, { kind: 'list', title: opts.title, from: start, reachedEnd: end, count: batch.items.length }, {
     allowDuplicates: opts.again,
@@ -75,7 +74,7 @@ export async function addPlaylist(playlistId: string, opts: { again: boolean; ti
   do {
     const page = parsePlaylistPage(await fetchPlaylistPage(playlistId, continuation))
     // All or nothing: never a part of the list, or songs with no titles.
-    if (!page) return toast(LIST_FAILED, 'warning')
+    if (!page) return toast(msg().listFailed, 'warning')
     title ??= page.title
     source.push(...page.items)
     continuation = page.continuation && !tokens.has(page.continuation) ? page.continuation : null
@@ -89,7 +88,7 @@ export async function addPlaylist(playlistId: string, opts: { again: boolean; ti
 export async function addMyQueue(): Promise<void> {
   const [kept, progress] = await Promise.all([getNote<UpNext>('upnext'), getNote<Progress>('queue')])
   const source = kept ? [...kept.mine, ...(getState().settings.room.queueIncludesPicks ? kept.picks : [])] : []
-  if (source.length === 0) return toast('Your queue was empty when you joined.', 'info')
+  if (source.length === 0) return toast(msg().queueEmptyOnJoin, 'info')
   if (!inRoom()) return
   sendBatch(source, progress?.from ?? 0, false, { key: 'queue', title: '' })
 }
@@ -105,7 +104,7 @@ export async function playForEveryone(t: SongTarget): Promise<void> {
   let item = t.item ?? null
   if (!item && t.videoId) item = parseSong(await fetchSong(t.videoId))
   else if (!item && t.playlistId) item = parsePlaylistPage(await fetchPlaylistPage(t.playlistId, null))?.items.find((i) => i.duration > 0) ?? null
-  if (!item) return toast(t.videoId || t.item ? SONG_FAILED : LIST_FAILED, 'warning')
+  if (!item) return toast(t.videoId || t.item ? msg().songFailed : msg().listFailed, 'warning')
   if (inRoom()) sendRoom({ t: 'playNow', item })
 }
 
@@ -123,6 +122,7 @@ const menuHooks: MenuHooks = {
     else if (target.playlistId) void addPlaylist(target.playlistId, opts)
   },
   closeMenu: (popup) => closeMenu(indexOf(popup)),
+  messages: () => currentMessages().room,
 }
 
 /** The menu item is there only while in a room: the watcher starts on joining and stops on leaving. */

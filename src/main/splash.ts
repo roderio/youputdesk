@@ -6,6 +6,7 @@ import { BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'node:path'
 import { IPC, type UpdateStatus } from '../shared/ipc'
 import { asset, ctx } from './context'
+import { currentLanguage, onLanguage } from './language'
 import { store } from './store'
 
 const WIDTH = 300
@@ -65,12 +66,14 @@ export function openSplash(skip: () => void): void {
     if (splash === win) win.show()
   })
 
-  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/updater/index.html`)
-  else win.loadFile(join(import.meta.dirname, '../renderer/updater/index.html'))
+  // The language goes in the address so the first paint is already in it, before any status arrives.
+  const query = { lang: currentLanguage() }
+  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/updater/index.html?lang=${query.lang}`)
+  else win.loadFile(join(import.meta.dirname, '../renderer/updater/index.html'), { query })
 }
 
-export function sendSplash(status: Omit<UpdateStatus, 'reduceMotion'>): void {
-  last = { ...status, reduceMotion: reduceMotion() }
+export function sendSplash(status: Omit<UpdateStatus, 'reduceMotion' | 'language'>): void {
+  last = { ...status, reduceMotion: reduceMotion(), language: currentLanguage() }
   if (splash && !splash.webContents.isLoading()) splash.webContents.send(IPC.updaterStatus, last)
 }
 
@@ -85,7 +88,7 @@ export function closeSplash(): void {
     win.destroy()
     return
   }
-  win.webContents.send(IPC.updaterStatus, { phase: 'done', reduceMotion: reduceMotion() } satisfies UpdateStatus)
+  win.webContents.send(IPC.updaterStatus, { phase: 'done', reduceMotion: reduceMotion(), language: currentLanguage() } satisfies UpdateStatus)
   setTimeout(() => {
     if (!win.isDestroyed()) win.destroy()
   }, FADE_MS)
@@ -101,6 +104,12 @@ export function focusSplash(): void {
 }
 
 export function setupSplash(): void {
+  // Words change on the spot; the card keeps its phase and progress.
+  onLanguage((language) => {
+    if (!last) return
+    last = { ...last, language }
+    if (splash && !splash.webContents.isLoading()) splash.webContents.send(IPC.updaterStatus, last)
+  })
   ipcMain.on(IPC.updaterCommand, (e, cmd: unknown) => {
     if (!splash || e.sender !== splash.webContents || cmd !== 'skip') return
     onSkip?.()

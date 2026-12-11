@@ -1,4 +1,6 @@
 /** Adding many songs at once: which ones go next, and what the toast says afterwards. Pure. */
+import type { Messages } from '../i18n'
+import { en } from '../i18n/en'
 import { parseItem } from './protocol'
 import { MAX_ADD, MAX_QUEUE } from './types'
 import type { NewItem } from './types'
@@ -34,19 +36,16 @@ export interface AddedWhat {
   count: number
 }
 
-const songs = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`
-
 /** The toast after an add, from the relay's answer. */
-export function addedText(what: AddedWhat, r: { added: number; skipped: number; full: boolean }): string {
-  const fullText = `the room's queue is full (${MAX_QUEUE} songs)`
-  if (r.added === 0) return r.full ? `The room's queue is full (${MAX_QUEUE} songs).` : "Those songs are already in the room's queue."
-  if (r.full) return `Added ${r.added} of ${songs(what.count)}: ${fullText}.`
+export function addedText(what: AddedWhat, r: { added: number; skipped: number; full: boolean }, t: Messages['room'] = en.room): string {
+  const a = t.adding
+  if (r.added === 0) return r.full ? a.queueFull(MAX_QUEUE) : a.already
+  if (r.full) return a.partial(r.added, what.count, MAX_QUEUE)
   const title = what.title.trim()
-  if (what.kind === 'song') return `Added ${title} to the room.`
+  if (what.kind === 'song') return a.song(title)
   // A list that went in whole in one go doesn't need its parts named.
-  if (!title || (what.from === 0 && what.reachedEnd)) return `Added ${songs(r.added)} to the room.`
-  const part = what.from === 0 ? 'first' : what.reachedEnd ? 'last' : 'next'
-  return `Added the ${part} ${songs(r.added)} of ${title}.`
+  if (!title || (what.from === 0 && what.reachedEnd)) return a.list(r.added)
+  return (what.from === 0 ? a.first : what.reachedEnd ? a.last : a.next)(r.added, title)
 }
 
 /** How far a playlist (`list:<playlistId>`) or My queue (`queue`) has been added: where the next add starts. */

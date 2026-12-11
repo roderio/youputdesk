@@ -7,6 +7,7 @@ import { BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'node:path'
 import { IPC, type MiniPrefs } from '../shared/ipc'
 import { isOnScreen, sendAction, showMainWindow } from './context'
+import { currentLanguage, onLanguage } from './language'
 import { player } from './player'
 import { store } from './store'
 
@@ -47,7 +48,11 @@ function position(win: BrowserWindow): void {
   else trayPosition(win)
 }
 
-const prefs = (): MiniPrefs => ({ pinned: store.get('mini.pinned'), reduceMotion: store.get('accessibility.reduceMotion') })
+const prefs = (): MiniPrefs => ({
+  pinned: store.get('mini.pinned'),
+  reduceMotion: store.get('accessibility.reduceMotion'),
+  language: currentLanguage(),
+})
 
 function create(): BrowserWindow {
   const win = new BrowserWindow({
@@ -100,10 +105,10 @@ export function toggleMiniPlayer(): void {
   if (Date.now() - lastHidden < 250) return
   position(win)
   const showIt = () => {
-    win.show()
-    win.focus()
     win.webContents.send(IPC.miniPrefs, prefs())
     win.webContents.send(IPC.miniState, player.state)
+    win.show()
+    win.focus()
   }
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', showIt)
   else showIt()
@@ -122,6 +127,7 @@ export function setupMiniPlayer(): void {
   const pushPrefs = () => mini?.webContents.send(IPC.miniPrefs, prefs())
   store.onDidChange('mini', pushPrefs)
   store.onDidChange('accessibility', pushPrefs)
+  onLanguage(pushPrefs)
   ipcMain.on(IPC.miniCommand, (e, cmd: unknown) => {
     if (!mini || e.sender !== mini.webContents) return
     if (cmd === 'open') {

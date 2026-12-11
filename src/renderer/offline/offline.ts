@@ -1,5 +1,6 @@
 import type { OfflineStatus } from '../../shared/ipc'
 import type { OfflineApi } from '../../preload/offline'
+import { applyText } from './text'
 
 declare global {
   interface Window {
@@ -8,16 +9,14 @@ declare global {
 }
 
 const button = document.getElementById('retry') as HTMLButtonElement
-const status = document.getElementById('status') as HTMLElement
 
 let busy = false
 
-function render({ retrying }: OfflineStatus): void {
+function render({ retrying, language }: OfflineStatus): void {
   busy = retrying
   // aria-disabled rather than disabled, which would drop keyboard focus from the button.
   button.setAttribute('aria-disabled', String(retrying))
-  button.textContent = retrying ? 'Connecting…' : 'Try again'
-  status.textContent = retrying ? 'Connecting to YouTube Music…' : ''
+  applyText(language, retrying)
 }
 
 window.offline.onStatus(render)

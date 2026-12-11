@@ -1,5 +1,6 @@
 import type { PlayerState } from '../../shared/ipc'
 import type { MiniApi } from '../../preload/mini'
+import { applyText, setPinned, setPlayback } from './text'
 
 declare global {
   interface Window {
@@ -24,22 +25,17 @@ function render(s: PlayerState | null): void {
   current = s
   syncedAt = performance.now()
   const show = s && s.videoId
-  $('title').textContent = !show ? 'Nothing playing' : s.ad ? 'Ad playing' : s.title
-  $('artist').textContent = !show ? 'Start a song in YouputDesk' : s.ad ? 'Your music continues after the ad' : s.artist
+  setPlayback(s)
   const art = $<HTMLImageElement>('art')
   if (show && s.artwork && art.src !== s.artwork) {
     art.src = s.artwork
     $('card').style.setProperty('--art', `url("${s.artwork.replace(/"/g, '')}")`)
   }
   $('play-path').setAttribute('d', s?.playing ? PAUSE : PLAY)
-  $('play').setAttribute('aria-label', s?.playing ? 'Pause' : 'Play')
   // Classic YTM layout: shuffle is a one-shot "shuffle the queue", so it never shows as on.
   $('shuffle').classList.toggle('on', s?.shuffle === true)
   const repeat = s?.repeat ?? 'none'
-  const repeatLabel = `Repeat: ${repeat === 'none' ? 'off' : repeat}`
   $('repeat').classList.toggle('on', repeat !== 'none')
-  $('repeat').title = repeatLabel
-  $('repeat').setAttribute('aria-label', repeatLabel)
   $('repeat-one').hidden = repeat !== 'one'
   $('dur').textContent = fmt(s?.duration ?? 0)
 }
@@ -58,7 +54,8 @@ window.mini.onPrefs((p) => {
   const pin = $('pin')
   pin.classList.toggle('on', p.pinned)
   pin.setAttribute('aria-pressed', String(p.pinned))
-  pin.title = p.pinned ? 'Keep open: on' : 'Keep open'
+  applyText(p.language)
+  setPinned(p.pinned)
   document.documentElement.classList.toggle('reduce-motion', p.reduceMotion)
 })
 requestAnimationFrame(frame)

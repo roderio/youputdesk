@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { BANDS, bandLabel, clampGain, GAIN_MAX, GAIN_MIN, matchPreset, PRESETS } from '../../shared/eq'
+import { BANDS, bandLabel, clampGain, GAIN_MAX, GAIN_MIN, matchPreset, PRESETS, presetName } from '../../shared/eq'
+import { formatNumber, formatSigned } from '../../shared/i18n'
 import { audio } from '../audio'
 import { accentOf } from '../theme'
-import { getState, toast, updateSettings, useUi } from '../store'
+import { getState, toast, updateSettings, useT, useUi } from '../store'
 import { Icon } from './icons'
 import { Button, Row, Section, Switch } from './ui'
 
@@ -46,9 +47,11 @@ function Visualizer({ enabled }: { enabled: boolean }) {
 }
 
 function BandSlider({ index, value, onInput }: { index: number; value: number; onInput: (i: number, v: number) => void }) {
+  const t = useT()
+  const lang = useUi((s) => s.language)
   return (
-    <div class="band" title="Double-click to reset">
-      <span class={`band-value ${value > 0 ? 'pos' : value < 0 ? 'neg' : ''}`}>{value > 0 ? `+${value}` : value}</span>
+    <div class="band" title={t.eq.resetBand}>
+      <span class={`band-value ${value > 0 ? 'pos' : value < 0 ? 'neg' : ''}`}><bdi dir="ltr">{formatSigned(lang, value, 1)}</bdi></span>
       <input
         type="range"
         class="vslider"
@@ -56,7 +59,7 @@ function BandSlider({ index, value, onInput }: { index: number; value: number; o
         max={GAIN_MAX}
         step={0.5}
         value={value}
-        aria-label={`${bandLabel(BANDS[index])} Hz`}
+        aria-label={t.eq.band(bandLabel(BANDS[index]))}
         onInput={(e) => onInput(index, Number((e.target as HTMLInputElement).value))}
         onDblClick={() => onInput(index, 0)}
       />
@@ -66,6 +69,9 @@ function BandSlider({ index, value, onInput }: { index: number; value: number; o
 }
 
 export function EqPanel() {
+  const t = useT()
+  const lang = useUi((s) => s.language)
+  const num = (n: number): string => formatNumber(lang, n, 1)
   const eq = useUi((s) => s.settings.eq)
   const perf = useUi((s) => s.settings.ui.performanceMode)
   const hasAudio = useUi(() => !!audio.engine?.attached)
@@ -86,13 +92,13 @@ export function EqPanel() {
     const n = name.trim().slice(0, 24)
     if (!n) return
     if (PRESETS[n]) {
-      toast('That name is taken by a built-in preset', 'warning')
+      toast(t.eq.nameTaken, 'warning')
       return
     }
     updateSettings('eq', { custom: { ...eq.custom, [n]: [...eq.bands] } })
     setNaming(false)
     setName('')
-    toast(`Saved preset “${n}”`, 'check')
+    toast(t.eq.saved(n), 'check')
   }
   const deletePreset = (n: string) => {
     const custom = { ...getState().settings.eq.custom }
@@ -105,24 +111,24 @@ export function EqPanel() {
     <div class={`panel-body eq ${eq.enabled ? '' : 'off'}`}>
       <div class="hero">
         <div>
-          <div class="hero-title">Equalizer</div>
-          <div class="hero-sub">{eq.enabled ? (current ? `Preset: ${current}` : 'Custom sound') : 'Off: you hear the original audio'}</div>
+          <div class="hero-title">{t.eq.title}</div>
+          <div class="hero-sub">{eq.enabled ? (current ? t.eq.preset(presetName(current, t.eq.presetNames)) : t.eq.custom) : t.eq.off}</div>
         </div>
-        <Switch checked={eq.enabled} label="Equalizer on/off" onChange={(enabled) => updateSettings('eq', { enabled })} />
+        <Switch checked={eq.enabled} label={t.eq.switchLabel} onChange={(enabled) => updateSettings('eq', { enabled })} />
       </div>
 
       {!perf && <Visualizer enabled={hasAudio} />}
 
-      <div class="chips" role="listbox" aria-label="Presets">
+      <div class="chips" role="listbox" aria-label={t.eq.presets}>
         {Object.keys(PRESETS).map((p) => (
           <button type="button" key={p} class={`chip ${current === p && eq.enabled ? 'selected' : ''}`} onClick={() => applyPreset(p)}>
-            {p}
+            {presetName(p, t.eq.presetNames)}
           </button>
         ))}
         {Object.keys(eq.custom).map((p) => (
           <span key={p} class={`chip custom ${current === p && eq.enabled ? 'selected' : ''}`}>
             <button type="button" onClick={() => applyPreset(p)}>{p}</button>
-            <button type="button" class="chip-x" aria-label={`Delete ${p}`} onClick={() => deletePreset(p)}>
+            <button type="button" class="chip-x" aria-label={t.eq.deletePreset(p)} onClick={() => deletePreset(p)}>
               <Icon name="close" size={14} />
             </button>
           </span>
@@ -136,39 +142,39 @@ export function EqPanel() {
         ))}
       </div>
 
-      <Section title="Tone">
-        <Row icon="volume" title="Preamp" hint="Lower this if boosted bands sound harsh">
-          <span class="value">{eq.preamp > 0 ? '+' : ''}{eq.preamp} dB</span>
+      <Section title={t.eq.tone.title}>
+        <Row icon="volume" title={t.eq.tone.preamp.title} hint={t.eq.tone.preamp.hint}>
+          <span class="value"><bdi dir="ltr">{formatSigned(lang, eq.preamp, 1)} dB</bdi></span>
           <input type="range" class="hslider" min={-12} max={6} step={0.5} value={eq.preamp}
             onInput={(e) => updateSettings('eq', { preamp: Number((e.target as HTMLInputElement).value), enabled: true })} />
         </Row>
-        <Row icon="eq" title="Bass boost" hint="Extra deep low end">
-          <span class="value">+{eq.bass} dB</span>
+        <Row icon="eq" title={t.eq.tone.bass.title} hint={t.eq.tone.bass.hint}>
+          <span class="value"><bdi dir="ltr">+{num(eq.bass)} dB</bdi></span>
           <input type="range" class="hslider" min={0} max={12} step={0.5} value={eq.bass}
             onInput={(e) => updateSettings('eq', { bass: Number((e.target as HTMLInputElement).value), enabled: true })} />
         </Row>
-        <Row icon="tune" title="Loudness normalization" hint="Keeps quiet and loud songs at a similar volume">
-          <Switch checked={eq.normalize} label="Loudness normalization" onChange={(normalize) => updateSettings('eq', { normalize, enabled: true })} />
+        <Row icon="tune" title={t.eq.tone.normalize.title} hint={t.eq.tone.normalize.hint}>
+          <Switch checked={eq.normalize} label={t.eq.tone.normalize.title} onChange={(normalize) => updateSettings('eq', { normalize, enabled: true })} />
         </Row>
       </Section>
 
       {eq.enabled && peak > 6 && eq.preamp > -peak / 2 && (
-        <p class="note"><Icon name="info" size={16} /> Big boosts are kept from distorting by a built-in limiter. For the cleanest sound, lower the preamp a little.</p>
+        <p class="note"><Icon name="info" size={16} /> {t.eq.limiterNote}</p>
       )}
-      {!hasAudio && <p class="note"><Icon name="info" size={16} /> Start playing a song and the equalizer will hook in automatically.</p>}
+      {!hasAudio && <p class="note"><Icon name="info" size={16} /> {t.eq.noAudio}</p>}
 
       <div class="actions">
         {naming ? (
           <form class="inline-form" onSubmit={(e) => { e.preventDefault(); savePreset() }}>
-            <input class="text" autoFocus placeholder="Preset name" value={name} maxLength={24}
+            <input class="text" autoFocus placeholder={t.eq.presetName} value={name} maxLength={24}
               onInput={(e) => setName((e.target as HTMLInputElement).value)} />
-            <Button primary icon="check" onClick={savePreset}>Save</Button>
-            <Button onClick={() => setNaming(false)}>Cancel</Button>
+            <Button primary icon="check" onClick={savePreset}>{t.eq.save}</Button>
+            <Button onClick={() => setNaming(false)}>{t.common.cancel}</Button>
           </form>
         ) : (
           <>
-            <Button icon="add" onClick={() => setNaming(true)}>Save as preset</Button>
-            <Button icon="reset" onClick={() => updateSettings('eq', { bands: BANDS.map(() => 0), preamp: 0, bass: 0, normalize: false })}>Reset</Button>
+            <Button icon="add" onClick={() => setNaming(true)}>{t.eq.saveAs}</Button>
+            <Button icon="reset" onClick={() => updateSettings('eq', { bands: BANDS.map(() => 0), preamp: 0, bass: 0, normalize: false })}>{t.common.reset}</Button>
           </>
         )}
       </div>

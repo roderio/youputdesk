@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { YTM_URL } from '../shared/config'
 import { IPC, type OfflineStatus } from '../shared/ipc'
 import { retryDelay, showsOfflineScreen } from '../shared/offline'
+import { currentLanguage, onLanguage } from './language'
 import { isMainAllowed } from './navigation'
 
 /** Matches each theme's page background, so the view never flashes the other colour while it loads. */
@@ -27,7 +28,7 @@ export function setupOfflineScreen(win: BrowserWindow): void {
   let attempt = 0
   let timer: NodeJS.Timeout | undefined
 
-  const status = (): OfflineStatus => ({ retrying })
+  const status = (): OfflineStatus => ({ retrying, language: currentLanguage() })
   const send = () => {
     if (view && !view.webContents.isLoading()) view.webContents.send(IPC.offlineStatus, status())
   }
@@ -53,7 +54,9 @@ export function setupOfflineScreen(win: BrowserWindow): void {
     v.setBackgroundColor(background())
     // A local page: it never navigates anywhere.
     v.webContents.on('will-navigate', (e) => e.preventDefault())
-    v.webContents.on('did-finish-load', send)
+    // isLoading() is still true during did-finish-load, so send() would skip it and the screen would stay in
+    // English until the first retry. The page's listener is ready by now: send straight away.
+    v.webContents.on('did-finish-load', () => v.webContents.send(IPC.offlineStatus, status()))
     win.contentView.addChildView(v)
     layout()
     if (process.env.ELECTRON_RENDERER_URL) v.webContents.loadURL(`${process.env.ELECTRON_RENDERER_URL}/offline/index.html`)
@@ -113,6 +116,7 @@ export function setupOfflineScreen(win: BrowserWindow): void {
     retry()
   })
 
+  onLanguage(send)
   win.on('resize', layout)
   win.on('maximize', layout)
   win.on('unmaximize', layout)

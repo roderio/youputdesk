@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultCloseToTray, shouldWarnNoSandbox, firefoxPlatformToken, isLinux, notificationsHelp, superKeyName, windowIconName } from '../src/shared/platform'
+import { en } from '../src/shared/i18n/en'
 
 describe('isLinux', () => {
   it('is true only for linux', () => {
@@ -41,8 +42,8 @@ describe('windowIconName', () => {
 
 describe('notificationsHelp', () => {
   it('points at the right settings', () => {
-    expect(notificationsHelp('win32')).toBe('Nothing appears? Check Windows Settings → System → Notifications, and Do not disturb')
-    expect(notificationsHelp('linux')).toBe("Nothing appears? Check your desktop's notification settings, and Do not disturb")
+    expect(notificationsHelp('win32', en.settings.notifications.help)).toBe('Nothing appears? Check Windows Settings → System → Notifications, and Do not disturb')
+    expect(notificationsHelp('linux', en.settings.notifications.help)).toBe("Nothing appears? Check your desktop's notification settings, and Do not disturb")
   })
 })
 
