@@ -35,6 +35,10 @@ It then adds what the browser tab can't do:
 
 Plus:
 
+- **In your language**: English, Turkish, Kurdish (Sorani) and Arabic, right to left where needed. It follows
+  YouTube Music's language unless you pick one in Settings
+- **The new player for everyone**: YouTube Music's new player bar, with the controls in the middle, even if
+  YouTube Music gave you the classic one. Settings → Window → Player layout switches back
 - **Discord**: "Listening to…" status, with a Join room button while you're in a room
 - **Private by default**: no accounts, no analytics, and nothing leaves your PC until you allow it
 
@@ -138,6 +142,7 @@ If Google ever refuses sign-in ("This browser or app may not be secure"), press 
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to build and run
 it locally, and [Discussions](https://github.com/roderio/youputdesk/discussions) for questions and shared themes.
+To improve a translation or add a language, start with the [translation glossary](docs/translations.md).
 If you like YouputDesk, a ⭐ helps other people find it.
 
 ## Code signing policy
