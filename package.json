@@ -21,13 +21,13 @@
     "audit:electron": "node scripts/audit-electron.mjs"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "electron": "^45.6.1",
+    "@types/node": "^26.6.12",
+    "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "vite": "^8.4.3",
     "vitest": "^5.1.2"
   },
   "dependencies": {
