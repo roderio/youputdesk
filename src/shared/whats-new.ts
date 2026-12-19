@@ -36,6 +36,28 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.7.1',
+    fixes: true,
+    items: [
+      {
+        icon: 'people',
+        title: {
+          en: 'Skipping works again in rooms',
+          tr: 'Odalarda atlama yeniden çalışıyor',
+          ckb: 'تێپەڕاندن لە ژوورەکاندا دیسان کار دەکات',
+          ar: 'التخطي يعمل من جديد في الغرف',
+        },
+        text: {
+          en: 'With the new player, YouTube Music’s own buttons for skipping, going back, pausing and seeking work in listening rooms again. The ones that aren’t yours to use are dimmed and say why.',
+          tr: 'Yeni oynatıcıda YouTube Music’in atlama, geri dönme, duraklatma ve ileri-geri sarma düğmeleri dinleme odalarında yeniden çalışıyor. Kullanma izniniz olmayan düğmeler soluk görünüyor ve nedenini gösteriyor.',
+          ckb: 'لە لێدەرە نوێیەکەدا، دوگمەکانی YouTube Music بۆ تێپەڕاندن، گەڕانەوە، ڕاگرتن و چوونە پێش و دواوە لە گۆرانییەکەدا دیسان لە ژوورەکانی گوێگرتندا کار دەکەن. ئەو دوگمانەی بۆ تۆ نین کاڵ دەبنەوە و هۆکارەکەی پیشان دەدەن.',
+          ar: 'في المشغّل الجديد، عادت أزرار YouTube Music للتخطي والرجوع والإيقاف المؤقت والتقديم والإرجاع تعمل في غرف الاستماع. والأزرار التي لا يحق لك استخدامها تظهر باهتة وتوضّح السبب.',
+        },
+        panel: 'room',
+      },
+    ],
+  },
+  {
     version: '0.7.0',
     items: [
       {
