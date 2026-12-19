@@ -25,11 +25,16 @@ const REDUCE_MOTION_CSS = `
 *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 `
 
-/** In a listening room without control: the player bar's skip and seek controls are the host's, and look it. */
+/**
+ * In a listening room without control: the player bar's skip and seek controls are the host's, and look it. The new
+ * player bar's controls by their client-ve-type (see room-bar.ts): previous, rewind, fast forward, shuffle, repeat; next.
+ */
 const ROOM_LOCKED_CSS = `
 html.youputdesk-room-locked ytmusic-player-bar :is(.previous-button, .rewind-button, .fast-forward-button, yt-icon-button.shuffle, yt-icon-button.repeat) { opacity: 0.38 !important; }
+html.youputdesk-room-locked ytmusic-wiz-player-controls :is([client-ve-type="36840"], [client-ve-type="144246"], [client-ve-type="144245"], [client-ve-type="45468"], [client-ve-type="51548"]) { opacity: 0.38 !important; }
 html.youputdesk-room-skip-locked ytmusic-player-bar .next-button { opacity: 0.38 !important; }
-html.youputdesk-room-locked ytmusic-player-bar #progress-bar { opacity: 0.5 !important; cursor: not-allowed !important; }
+html.youputdesk-room-skip-locked ytmusic-wiz-player-controls [client-ve-type="36841"] { opacity: 0.38 !important; }
+html.youputdesk-room-locked :is(ytmusic-player-bar #progress-bar, ytmusic-miniplayer input.ytMusicMiniPlayerProgressBar) { opacity: 0.5 !important; cursor: not-allowed !important; }
 `
 
 export function setupTheme(): void {

@@ -6,8 +6,8 @@
 import type { Messages } from '../shared/i18n'
 import { can } from '../shared/room/members'
 import { gate, type GateCmd, type GateCtx } from '../shared/room/gate'
-import { SEL } from '../shared/selectors'
 import { positionAt } from '../shared/room/playback'
+import { barControl, LOCKED_CONTROLS, onPlayerBar, onProgressBar, SKIP_CONTROL } from './room-bar'
 import { CLICK_MENUS } from './room-click'
 import { barToggle, clickTarget, hookMediaActions, MEDIA_ACTION_EVENT, playerCommand } from './page'
 import { inRoom, openSongPrompt, sendRoom, serverNow, setAway } from './room'
@@ -79,16 +79,6 @@ export function roomGate(cmd: GateCmd, arg = 0): boolean {
   }
 }
 
-/** YouTube Music's player-bar buttons, and what each one is. */
-const BAR_BUTTONS: [string, GateCmd, number][] = [
-  ['ytmusic-player-bar #play-pause-button', 'playPause', 0],
-  ['ytmusic-player-bar .next-button', 'next', 0],
-  ['ytmusic-player-bar .previous-button', 'previous', 0],
-  ['ytmusic-player-bar .rewind-button', 'seekBy', -10],
-  ['ytmusic-player-bar .fast-forward-button', 'seekBy', 30],
-]
-const PROGRESS_BAR = 'ytmusic-player-bar #progress-bar'
-const PLAYER_BAR = 'ytmusic-player-bar'
 /** Where a song gets started from the page: list rows, cards, play buttons, links to a song. Clicks the prompt misses
  * here are still noticed (room-sync's pageStart). */
 const SONG_STARTERS = [
@@ -102,15 +92,6 @@ const SONG_STARTERS = [
 const LOCKED_CLASS = 'youputdesk-room-locked'
 /** The next button's own: officers can skip without control. */
 const SKIP_LOCKED_CLASS = 'youputdesk-room-skip-locked'
-const SKIP_TIP = (t: Messages['room']): [string, string] => ['ytmusic-player-bar .next-button', t.notice.next]
-const LOCKED_TIP = (t: Messages['room']): [string, string][] => [
-  ['ytmusic-player-bar .previous-button', t.notice.previous],
-  ['ytmusic-player-bar .rewind-button', t.notice.seek],
-  ['ytmusic-player-bar .fast-forward-button', t.notice.seek],
-  [PROGRESS_BAR, t.notice.seek],
-  [SEL.shuffleButton, t.notice.shuffle],
-  [SEL.repeatButton, t.notice.repeat],
-]
 
 const within = (e: Event, selector: string): Element | null => {
   for (const el of e.composedPath()) if (el instanceof Element && el.matches(selector)) return el
@@ -145,7 +126,7 @@ export function setupRoomControls(): void {
   const onClick = (e: MouseEvent) => {
     const ctx = gateCtx()
     // While the room has a song, ask before a click starts another one (on your own, the page is yours).
-    if (ctx.inRoom && ctx.hasSong && !ctx.away && !within(e, PLAYER_BAR)) {
+    if (ctx.inRoom && ctx.hasSong && !ctx.away && !onPlayerBar(e.composedPath())) {
       const el = pageTarget(e)
       // Our own overlay and toolbar never start a song.
       const target = el && !el.tagName.startsWith('YOUPUTDESK-') ? clickTarget(el) : null
@@ -164,15 +145,11 @@ export function setupRoomControls(): void {
       if (roomGate(toggle)) stop(e)
       return
     }
-    for (const [selector, cmd, arg] of BAR_BUTTONS) {
-      if (within(e, selector)) {
-        if (roomGate(cmd, arg)) stop(e)
-        return
-      }
-    }
+    const control = barControl(e.composedPath())
+    if (control && roomGate(control.cmd, control.arg)) stop(e)
   }
   const progressRoom = (e: Event): Element | null => {
-    const bar = within(e, PROGRESS_BAR)
+    const bar = onProgressBar(e.composedPath())
     return bar && gate('seekTo', 0, gateCtx()).do !== 'local' ? bar : null
   }
   // The progress bar seeks on press, so it's caught before the click.
@@ -191,17 +168,24 @@ export function setupRoomControls(): void {
   // Controls that are the host's look it, with the reason on hover.
   let locked = false
   let skipLocked = false
-  // What we set on each element, so a tip in another language (the language changed while it showed) still comes off.
-  const tipSet = new WeakMap<Element, string>()
-  const tips = (list: [string, string][], on: boolean) => {
-    for (const [selector, tip] of list) {
+  // What we set on each element, so a tip in another language (the language changed while it showed) still comes off,
+  // and the title it had before: the new player bar's buttons carry YouTube Music's own, which comes back.
+  const tipSet = new WeakMap<Element, { tip: string; before: string | null }>()
+  const tips = (list: { selector: string; tip: keyof Messages['room']['notice'] }[], on: boolean) => {
+    const t = currentMessages().room.notice
+    for (const { selector, tip } of list) {
       const el = document.querySelector(selector)
       if (!el) continue
+      const title = el.getAttribute('title')
+      const ours = tipSet.get(el)
+      const showing = ours !== undefined && title === ours.tip
       if (on) {
-        el.setAttribute('title', tip)
-        tipSet.set(el, tip)
-      } else if (el.getAttribute('title') === tipSet.get(el)) {
-        el.removeAttribute('title')
+        if (title === t[tip]) continue
+        tipSet.set(el, { tip: t[tip], before: showing ? ours.before : title })
+        el.setAttribute('title', t[tip])
+      } else if (showing) {
+        if (ours.before === null) el.removeAttribute('title')
+        else el.setAttribute('title', ours.before)
         tipSet.delete(el)
       }
     }
@@ -213,9 +197,8 @@ export function setupRoomControls(): void {
     const skipNow = roomBar && !ctx.canSkip
     document.documentElement.classList.toggle(LOCKED_CLASS, now)
     document.documentElement.classList.toggle(SKIP_LOCKED_CLASS, skipNow)
-    const t = currentMessages().room
-    if (now || locked) tips(LOCKED_TIP(t), now)
-    if (skipNow || skipLocked) tips([SKIP_TIP(t)], skipNow)
+    if (now || locked) tips(LOCKED_CONTROLS, now)
+    if (skipNow || skipLocked) tips([SKIP_CONTROL], skipNow)
     locked = now
     skipLocked = skipNow
   }
