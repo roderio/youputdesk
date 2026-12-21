@@ -39,6 +39,8 @@ Plus:
   YouTube Music's language unless you pick one in Settings
 - **The new player for everyone**: YouTube Music's new player bar, with the controls in the middle, even if
   YouTube Music gave you the classic one. Settings → Window → Player layout switches back
+- **Listening stats**: your top songs, artists and listening time by week, month and year, with a recap card to share.
+  Off until you turn it on, and the history stays on your PC
 - **Discord**: "Listening to…" status, with a Join room button while you're in a room
 - **Private by default**: no accounts, no analytics, and nothing leaves your PC until you allow it
 

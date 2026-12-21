@@ -35,6 +35,10 @@ export const tr: Messages = {
       title: 'Dinleme odaları',
       hint: 'Arkadaşlarınızla birlikte dinleyin. Şarkı kimlikleri ve adları, odanın sırası ve seçtiğiniz ad, yalnızca bir odadayken Cloudflare’deki YouputDesk oda sunucusundan geçer. Oda bitince hiçbir şey saklanmaz',
     },
+    stats: {
+      title: 'Dinleme istatistikleri',
+      hint: 'Çaldığınız şarkıların geçmişini “İstatistik” paneli için tutar. Geçmiş bu bilgisayarda kalır',
+    },
     updates: { title: 'Otomatik güncellemeler', hint: 'Uygulamayı açtığınızda GitHub’da yeni sürüm arar ve kurar. Önerilir: güncellemeler güvenlik düzeltmeleri içerir' },
   },
 
@@ -103,12 +107,12 @@ export const tr: Messages = {
     privacyTitle: 'Gizlilik',
     noTracking: {
       title: 'İzleme yok',
-      hint: 'YouputDesk analiz verisi toplamaz. Tek sunucusu, yalnızca bir dinleme odasındayken kullanılan oda sunucusudur. Ayarlarınız, söz önbelleğiniz ve (şifreli) Google oturumunuz bu bilgisayarda kalır',
+      hint: 'YouputDesk analiz verisi toplamaz. Tek sunucusu, yalnızca bir dinleme odasındayken kullanılan oda sunucusudur. Ayarlarınız, dinleme geçmişiniz, söz önbelleğiniz ve (şifreli) Google oturumunuz bu bilgisayarda kalır',
       button: 'Gizlilik politikası',
     },
     deleteData: {
       title: 'Tüm verilerimi sil',
-      hint: 'Google oturumunuzu kapatır; ayarları, temaları, hazır ayarları ve söz önbelleğini siler. Ardından YouputDesk yeniden başlar',
+      hint: 'Google oturumunuzu kapatır; ayarları, temaları, hazır ayarları, dinleme geçmişini ve söz önbelleğini siler. Ardından YouputDesk yeniden başlar',
       ask: 'Sil…',
       confirm: 'Her şeyi sil',
     },
@@ -134,7 +138,6 @@ export const tr: Messages = {
   },
 
   eq: {
-    title: 'Ekolayzer',
     switchLabel: 'Ekolayzer açık/kapalı',
     preset: (name: string) => `Hazır ayar: ${name}`,
     custom: 'Özel ses',
@@ -249,15 +252,49 @@ export const tr: Messages = {
       openShortcuts: 'Kısayolları düzenle',
       openSettings: 'Ayarları aç',
       openRoom: 'Dinleme odasını aç',
+      openStats: 'Dinleme istatistiklerini aç',
       cheatSheet: 'Kısayol listesi',
       toggleWindow: 'Pencereyi göster / gizle',
       miniPlayer: 'Mini oynatıcı',
     },
   },
 
+  stats: {
+    intro: {
+      title: 'Neler dinlediğinizi görün',
+      text: 'En çok dinlediğiniz şarkılar ve sanatçılar, dinleme süreniz ve paylaşabileceğiniz bir özet kartı. Sayım, başlattığınız andan itibaren yapılır.',
+      privacy: 'Geçmişiniz bu bilgisayarda kalır. İstediğiniz zaman silebilirsiniz.',
+      start: 'Saymaya başla',
+    },
+    period: 'Dönem',
+    periods: { week: '7 gün', month: '30 gün', all: 'Tüm zamanlar' },
+    hoursMinutes: (hours: string, minutes: string) => `${hours} sa ${minutes} dk`,
+    minutes: (minutes: string) => `${minutes} dk`,
+    time: 'Dinleme süresi',
+    plays: 'Dinleme',
+    songs: 'Şarkı',
+    artists: 'Sanatçı',
+    topSongs: 'En çok dinlenen şarkılar',
+    topArtists: 'En çok dinlenen sanatçılar',
+    playCount: (count: number) => `${num(count)} dinleme`,
+    playSong: (title: string) => `Oynat: ${title}`,
+    empty: 'Henüz sayılan bir şey yok. Bir şarkı 30 saniye sonra sayılır.',
+    emptyPeriod: 'Bu dönemde hiçbir şey çalınmadı.',
+    recapTitle: 'Dinleme özetim',
+    makeRecap: 'Özet kartı oluştur',
+    copyImage: 'Resmi kopyala',
+    saveImage: 'Resmi kaydet',
+    copied: 'Resim kopyalandı',
+    imageFailed: 'Resim oluşturulamadı',
+    history: 'Geçmiş',
+    clear: { title: 'Dinleme geçmişini sil', hint: 'İstatistikleriniz sıfırdan başlar', confirm: 'Geçmişi sil' },
+    cleared: 'Dinleme geçmişi silindi',
+    clearFailed: 'Geçmiş silinemedi. Yeniden deneyin',
+  },
+
   toolbar: {
     label: 'YouputDesk',
-    panels: { eq: 'Ekolayzer', lyrics: 'Sözler', room: 'Oda', themes: 'Temalar', shortcuts: 'Kısayollar', settings: 'Ayarlar' },
+    panels: { eq: 'Ekolayzer', lyrics: 'Sözler', room: 'Oda', stats: 'İstatistik', themes: 'Temalar', shortcuts: 'Kısayollar', settings: 'Ayarlar' },
     tip: (label: string, keys: string) => `${label} · ${keys}`,
     eqOn: 'Ekolayzer açık',
     closeLabel: 'Kapat (Esc)',
@@ -299,7 +336,7 @@ export const tr: Messages = {
     },
     welcome: {
       title: 'YouputDesk’e hoş geldiniz',
-      intro: 'YouTube Music’in yaptığı her şey, artı bunlar. Hepsi sağ üstteki araç çubuğunda.',
+      intro: 'YouTube Music’in yaptığı her şey, artı bunlar. Hepsi sağ üstte; çoğu dişli simgesinin altında.',
       shortcutsHint: 'Tüm kısayolları görmek için {keys} tuşlarına basın.',
       start: 'Dinlemeye başla',
       features: {
@@ -597,7 +634,7 @@ export const tr: Messages = {
     deleteData: {
       title: 'Tüm verilerimi sil',
       message: 'Tüm YouputDesk verileriniz silinsin mi?',
-      detail: 'Google oturumunuz kapanır; ayarlarınız, temalarınız, hazır ayarlarınız ve söz önbelleğiniz silinir. Ardından YouputDesk yeniden başlar.',
+      detail: 'Google oturumunuz kapanır; ayarlarınız, temalarınız, hazır ayarlarınız, dinleme geçmişiniz ve söz önbelleğiniz silinir. Ardından YouputDesk yeniden başlar.',
       confirm: 'Her şeyi sil',
     },
     sandbox: {

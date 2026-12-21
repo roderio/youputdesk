@@ -58,7 +58,6 @@ h2, h3, p { margin: 0; }
 .tb-btn:hover { background: var(--raise-2); color: #fff; }
 .tb-btn:active { transform: scale(0.92); }
 .tb-btn.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.tb-dot { position: absolute; top: 8px; inset-inline-end: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #030303; }
 .fallback-launcher .toolbar { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
 
 /* Tooltips */
@@ -99,6 +98,30 @@ h2, h3, p { margin: 0; }
 .drawer-content { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
 .panel-body { padding: 16px 18px 22px; display: flex; flex-direction: column; gap: 16px; animation: panel-in 260ms var(--ease); }
 @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- Panel window ---------- */
+/* No blur: the Equalizer and Themes change what's behind it. */
+.window-backdrop { position: absolute; inset: 0; pointer-events: auto; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; padding: 24px; animation: fade-in 160ms; }
+.window { display: flex; width: min(920px, 100%); height: min(720px, 100%); overflow: hidden; pointer-events: auto; background: var(--bg-solid); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); outline: none; animation: modal-in 260ms var(--ease); }
+.window-nav { flex: 0 0 172px; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; background: rgba(255,255,255,0.03); border-inline-end: 1px solid var(--line); overflow-y: auto; }
+.window-tab { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; font-weight: 500; text-align: start; color: var(--muted); transition: background-color 150ms, color 150ms; }
+.window-tab > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.window-tab .on-dot { flex: none; width: 7px; height: 7px; margin-inline-start: auto; border-radius: 50%; background: var(--accent); }
+.window-tab:hover { background: var(--raise); color: var(--text); }
+.window-tab.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.window-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.window-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 10px; padding-inline-start: 22px; }
+.window-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+.window-content { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
+.window .panel-body { padding: 6px 22px 24px; }
+.window .hslider { width: 170px; }
+.window .theme-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.window .shortcut-groups { columns: 2 300px; column-gap: 18px; }
+.window .shortcut-groups .section { break-inside: avoid; margin-bottom: 14px; }
+/* Editing a theme: out of the way, and the page can still be used. */
+.window-backdrop.preview { background: none; pointer-events: none; justify-content: flex-end; }
+.preview .window { width: min(400px, 100%); height: auto; max-height: 100%; }
+.preview .window-nav { display: none; }
 
 .hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hero-title { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
@@ -160,6 +183,31 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .keys.recording { color: var(--accent); font-size: 12px; font-weight: 600; animation: pulse 1.2s infinite; }
 .keys.recording small { color: var(--faint); font-weight: 400; margin-inline-start: 4px; }
 @keyframes pulse { 50% { opacity: 0.55; } }
+
+/* ---------- Listening stats ---------- */
+.st-time { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.st-chart { display: flex; gap: 3px; height: 116px; }
+.st-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.st-track { flex: 1; display: flex; align-items: flex-end; border-radius: 4px; background: var(--raise); overflow: hidden; }
+.st-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); }
+.st-label { height: 14px; font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; }
+.st-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.st-tiles > div { display: flex; flex-direction: column-reverse; padding: 10px 12px; border-radius: 12px; background: var(--raise); }
+.st-tiles dt { color: var(--muted); font-size: 12px; }
+.st-tiles dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.st-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 10px; background: var(--raise); text-align: start; }
+button.st-item:not(:disabled):hover { background: var(--raise-2); }
+button.st-item:disabled { cursor: default; }
+.st-item .num { width: 18px; text-align: end; color: var(--faint); font-variant-numeric: tabular-nums; }
+.st-item img, .st-noart { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex: none; background: var(--raise-2); display: grid; place-items: center; color: var(--faint); }
+.st-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+/* As wide as their words, so a title in the other direction still starts on our side. */
+.st-text bdi { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-name { font-weight: 500; }
+.st-sub { color: var(--muted); font-size: 12px; }
+.st-recap { display: flex; flex-direction: column; gap: 10px; }
+.st-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 18px; align-items: start; }
+.st-recap canvas { width: min(100%, 380px); aspect-ratio: 4 / 5; border-radius: 14px; background: var(--raise); }
 
 /* ---------- Equalizer ---------- */
 .visualizer { width: 100%; height: 56px; display: block; border-radius: 12px; background: rgba(0,0,0,0.25); }
@@ -319,6 +367,7 @@ kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; backgr
 .global-toggle[data-tip]:hover::after { transform: none; }
 
 /* ---------- Settings ---------- */
+.settings > .row { border-radius: 14px; }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #ffb74d; }
 .status.ok .dot { background: #4caf50; box-shadow: 0 0 0 3px rgba(76,175,80,0.2); }

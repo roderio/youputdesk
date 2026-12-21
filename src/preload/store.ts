@@ -8,7 +8,7 @@ import type { ActionId } from '../shared/shortcuts'
 import type { Palette, Theme } from '../shared/themes'
 import type { RoomUi } from './room'
 
-export type Panel = 'eq' | 'lyrics' | 'room' | 'themes' | 'shortcuts' | 'settings'
+export type Panel = 'eq' | 'lyrics' | 'room' | 'stats' | 'themes' | 'shortcuts' | 'settings'
 
 export interface Toast {
   id: number

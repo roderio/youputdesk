@@ -15,6 +15,7 @@ instead.
 | Your Google sign-in (cookies) | So you stay signed in to YouTube Music. Encrypted with Windows (DPAPI), so only your Windows account on this PC can use it. On Linux it's encrypted with your desktop's keyring (GNOME Keyring or KWallet); without a keyring, Chromium only obfuscates it |
 | Settings, themes, EQ presets, shortcuts | Your preferences |
 | Lyrics cache | Lyrics you've already viewed (from lrclib.net and Unison), so they load instantly and work offline |
+| Listening history | Only if **Listening stats** is on (off by default): the songs you play, when, and for how long, for the Stats panel. It's never sent anywhere. A recap card is a picture made on your PC; it goes only where you share it. To erase just this, open Settings and use **Stats → Delete listening history** |
 | Window and mini player position | To reopen where you left it |
 
 ## What goes where

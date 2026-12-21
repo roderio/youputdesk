@@ -30,7 +30,7 @@ export interface ReleaseNote {
     title: LocalText
     text: LocalText
     /** A panel that shows the feature, so the note can offer to open it. */
-    panel?: 'eq' | 'lyrics' | 'room' | 'themes' | 'shortcuts' | 'settings'
+    panel?: 'eq' | 'lyrics' | 'room' | 'stats' | 'themes' | 'shortcuts' | 'settings'
   }[]
 }
 

@@ -47,38 +47,40 @@ export function ShortcutsPanel() {
       <p class="lead">
         {fill(t.shortcuts.lead, { global: <><Icon name="globe" size={14} /> <b>{t.shortcuts.globalName}</b></> })}
       </p>
-      {groups.map((group) => (
-        <section class="section" key={group}>
-          <div class="section-head"><h3>{t.shortcuts.groups[group]}</h3></div>
-          {ACTION_IDS.filter((id) => ACTIONS[id].group === group).map((id) => {
-            const b = bindings[id]
-            const others = conflictWith(id)
-            const problem = others.length
-              ? t.shortcuts.alsoUsed(t.shortcuts.actions[others[0]])
-              : failed.includes(id) && b.global
-                ? t.shortcuts.taken
-                : b.global && b.accelerator && !isSafeGlobal(b.accelerator)
-                  ? t.shortcuts.needsModifier(superKeyName(process.platform))
-                  : ''
-            return (
-              <div class={`shortcut ${problem ? 'has-problem' : ''}`} key={id}>
-                <div class="shortcut-label">
-                  {t.shortcuts.actions[id]}
-                  {problem && <div class="problem"><Icon name="warning" size={14} /> {problem}</div>}
+      <div class="shortcut-groups">
+        {groups.map((group) => (
+          <section class="section" key={group}>
+            <div class="section-head"><h3>{t.shortcuts.groups[group]}</h3></div>
+            {ACTION_IDS.filter((id) => ACTIONS[id].group === group).map((id) => {
+              const b = bindings[id]
+              const others = conflictWith(id)
+              const problem = others.length
+                ? t.shortcuts.alsoUsed(t.shortcuts.actions[others[0]])
+                : failed.includes(id) && b.global
+                  ? t.shortcuts.taken
+                  : b.global && b.accelerator && !isSafeGlobal(b.accelerator)
+                    ? t.shortcuts.needsModifier(superKeyName(process.platform))
+                    : ''
+              return (
+                <div class={`shortcut ${problem ? 'has-problem' : ''}`} key={id}>
+                  <div class="shortcut-label">
+                    {t.shortcuts.actions[id]}
+                    {problem && <div class="problem"><Icon name="warning" size={14} /> {problem}</div>}
+                  </div>
+                  <button type="button" class="keys-btn" onClick={() => setEditing(editing === id ? null : id)} aria-label={t.shortcuts.change(t.shortcuts.actions[id])}>
+                    {editing === id ? <Recorder id={id} onDone={() => setEditing(null)} /> : <Keys accelerator={b.accelerator} />}
+                  </button>
+                  <button type="button" class={`global-toggle ${b.global ? 'on' : ''}`} aria-pressed={b.global}
+                    data-tip={b.global ? t.shortcuts.globalOn : t.shortcuts.globalOff}
+                    onClick={() => updateSettings('shortcuts', { [id]: { ...b, global: !b.global } })}>
+                    <Icon name="globe" size={16} />
+                  </button>
                 </div>
-                <button type="button" class="keys-btn" onClick={() => setEditing(editing === id ? null : id)} aria-label={t.shortcuts.change(t.shortcuts.actions[id])}>
-                  {editing === id ? <Recorder id={id} onDone={() => setEditing(null)} /> : <Keys accelerator={b.accelerator} />}
-                </button>
-                <button type="button" class={`global-toggle ${b.global ? 'on' : ''}`} aria-pressed={b.global}
-                  data-tip={b.global ? t.shortcuts.globalOn : t.shortcuts.globalOff}
-                  onClick={() => updateSettings('shortcuts', { [id]: { ...b, global: !b.global } })}>
-                  <Icon name="globe" size={16} />
-                </button>
-              </div>
-            )
-          })}
-        </section>
-      ))}
+              )
+            })}
+          </section>
+        ))}
+      </div>
       <div class="actions">
         <Button icon="reset" onClick={() => { updateSettings('shortcuts', defaultBindings()); toast(t.shortcuts.resetDone, 'reset') }}>
           {t.shortcuts.resetAll}

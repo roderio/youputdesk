@@ -140,6 +140,9 @@ export function SettingsPanel() {
         <Row icon="people" title={t.privacy.rooms.title} hint={t.privacy.rooms.hint}>
           <Switch checked={s.privacy.rooms} label={t.privacy.rooms.title} onChange={(rooms) => updateSettings('privacy', { rooms })} />
         </Row>
+        <Row icon="stats" title={t.privacy.stats.title} hint={t.privacy.stats.hint}>
+          <Switch checked={s.privacy.stats} label={t.privacy.stats.title} onChange={(stats) => updateSettings('privacy', { stats })} />
+        </Row>
         <Row icon="reset" title={t.privacy.updates.title} hint={t.privacy.updates.hint}>
           <Switch checked={s.privacy.updateChecks} label={t.privacy.updates.title} onChange={(updateChecks) => updateSettings('privacy', { updateChecks })} />
         </Row>

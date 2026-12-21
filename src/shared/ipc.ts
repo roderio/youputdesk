@@ -117,6 +117,12 @@ export const IPC = {
   palette: 'theme:palette',
   shortcutStatus: 'shortcuts:status',
   discordStatus: 'discord:status',
+  /** page → main (invoke): listening stats for a Period, as Stats, or null. */
+  statsGet: 'stats:get',
+  /** page → main (invoke): erase the listening history. */
+  statsClear: 'stats:clear',
+  /** page → main (invoke): a cover's bytes for the recap card, or null. */
+  statsCover: 'stats:cover',
   appInfo: 'app:info',
   /** mini player ↔ main */
   miniState: 'mini:state',

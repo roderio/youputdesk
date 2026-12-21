@@ -14,6 +14,7 @@ import { currentPalette } from './palette'
 import { assumeSignedIn } from './room'
 import { parseState, player } from './player'
 import { shortcutStatus } from './shortcuts'
+import { clearStats, getStats, statsCover } from './stats'
 import { store } from './store'
 
 const APP_ACTIONS = {
@@ -82,6 +83,11 @@ export function setupIpc(): void {
   ipcMain.handle(IPC.palette, (e) => (fromMain(e) ? currentPalette() : null))
   ipcMain.handle(IPC.shortcutStatus, (e) => (fromMain(e) ? shortcutStatus() : null))
   ipcMain.handle(IPC.discordStatus, (e) => (fromMain(e) ? discordStatus() : null))
+  ipcMain.handle(IPC.statsGet, (e, period: unknown) => (fromMain(e) ? getStats(period) : null))
+  ipcMain.handle(IPC.statsClear, (e) => {
+    if (fromMain(e)) clearStats()
+  })
+  ipcMain.handle(IPC.statsCover, (e, url: unknown) => (fromMain(e) ? statsCover(url) : null))
   ipcMain.handle(IPC.appInfo, (e) => (fromMain(e) ? { version: app.getVersion(), identity: store.get('auth.identity'), assumeSignedIn: assumeSignedIn(), language: currentLanguage() } : null))
 
   // Every window (page overlay, mini player) sees settings changes immediately. Window-bounds

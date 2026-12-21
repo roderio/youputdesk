@@ -1,13 +1,14 @@
 /**
  * Mounts our UI into YouTube Music. Everything lives in closed shadow roots so YTM's CSS
  * can't touch it and ours can't leak into YTM. Two roots: the toolbar (inside YTM's top bar)
- * and the overlay (drawer, modals, banners) floating above the page.
+ * and the overlay (drawer, window, modals, banners) floating above the page.
  */
 import { render } from 'preact'
+import { useEffect, useRef } from 'preact/hooks'
 import { isRtl } from '../../shared/i18n'
 import { SEL } from '../../shared/selectors'
 import { registerClickThrough } from '../ads'
-import { getState, setState, subscribe, useT, useUi } from '../store'
+import { getState, setState, subscribe, useT, useUi, type Panel } from '../store'
 import { accentOf } from '../theme'
 import { AdBanner, Announcer, RoomBars, Toasts } from './Ambient'
 import { EqPanel } from './EqPanel'
@@ -16,46 +17,102 @@ import { FullLyrics, LyricsPanel } from './Lyrics'
 import { CheatSheet, Privacy, SongPrompt, Welcome, WhatsNew } from './Modals'
 import { SettingsPanel } from './SettingsPanel'
 import { ShortcutsPanel } from './ShortcutsPanel'
+import { StatsPanel } from './StatsPanel'
 import { ThemesPanel } from './ThemesPanel'
 import { RoomPanel } from './RoomPanel'
 import { PANELS, Toolbar } from './Toolbar'
 import { keepTypingInside } from './typing'
 import { STYLES } from './styles'
 
+const WINDOWED = PANELS.filter((p) => p.window)
+const DOCKED = PANELS.filter((p) => !p.window)
+const closePanel = (): void => setState({ panel: null, draftTheme: null })
+const switchTo = (panel: Panel): void => setState({ panel, draftTheme: null })
+
+/** Lyrics and the room, beside the page. */
 function Drawer() {
   const t = useT()
-  const panel = useUi((s) => s.panel)
+  const panel = useUi((s) => (DOCKED.some((p) => p.id === s.panel) ? s.panel : null))
   // Keep the last panel rendered while the drawer slides out.
   const shown = panel ?? lastPanel
   if (panel) lastPanel = panel
   return (
     <aside class={`drawer ${panel ? 'open' : ''}`} aria-hidden={!panel} inert={!panel}>
       <nav class="tabs" role="tablist">
-        {PANELS.map((p) => (
+        {DOCKED.map((p) => (
           <button type="button" role="tab" key={p.id} aria-selected={shown === p.id} class={`tab ${shown === p.id ? 'active' : ''}`}
-            onClick={() => setState({ panel: p.id, draftTheme: null })}>
+            onClick={() => switchTo(p.id)}>
             <Icon name={p.icon} size={18} />
             <span>{t.toolbar.panels[p.id]}</span>
           </button>
         ))}
-        <button type="button" class="tab close" aria-label={t.toolbar.closeLabel} data-tip={t.toolbar.closeTip} onClick={() => setState({ panel: null, draftTheme: null })}>
+        <button type="button" class="tab close" aria-label={t.toolbar.closeLabel} data-tip={t.toolbar.closeTip} onClick={closePanel}>
           <Icon name="close" size={18} />
         </button>
       </nav>
       <div class="drawer-content">
-        {shown === 'eq' && <EqPanel />}
         {shown === 'lyrics' && <LyricsPanel />}
         {shown === 'room' && <RoomPanel />}
-        {shown === 'themes' && <ThemesPanel />}
-        {shown === 'shortcuts' && <ShortcutsPanel />}
-        {shown === 'settings' && <SettingsPanel />}
       </div>
     </aside>
   )
 }
-let lastPanel: ReturnType<typeof getState>['panel'] = null
+let lastPanel: Panel | null = null
+
+/** The panels with many options, in one window over the page with a list to switch between them. */
+function PanelWindow({ panel }: { panel: Panel }) {
+  const t = useT()
+  const eqOn = useUi((s) => s.settings.eq.enabled)
+  // A theme being edited shows on the page as it changes, so the window moves aside and the page stays clear.
+  const preview = useUi((s) => s.panel === 'themes' && !!s.draftTheme)
+  const box = useRef<HTMLDivElement>(null)
+  // A slider dragged out of the window and let go outside it also ends in a click there; that mustn't close it.
+  const pressedOutside = useRef(false)
+  useEffect(() => {
+    const before = document.activeElement
+    box.current?.focus()
+    return () => {
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
+    }
+  }, [])
+  return (
+    <div class={`window-backdrop ${preview ? 'preview' : ''}`}
+      onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget }}
+      onClick={(e) => { if (pressedOutside.current && e.target === e.currentTarget) closePanel() }}>
+      <div ref={box} class="window" role="dialog" aria-modal={!preview} aria-label={t.toolbar.panels[panel]} tabIndex={-1}>
+        <nav class="window-nav" role="tablist" aria-orientation="vertical">
+          {WINDOWED.map((p) => (
+            <button type="button" role="tab" key={p.id} aria-selected={panel === p.id} class={`window-tab ${panel === p.id ? 'active' : ''}`}
+              onClick={() => switchTo(p.id)}>
+              <Icon name={p.icon} size={20} />
+              <span>{t.toolbar.panels[p.id]}</span>
+              {p.id === 'eq' && eqOn && <span class="on-dot" role="img" aria-label={t.toolbar.eqOn} title={t.toolbar.eqOn} />}
+            </button>
+          ))}
+        </nav>
+        <div class="window-main">
+          <header class="window-head">
+            <h2>{t.toolbar.panels[panel]}</h2>
+            <button type="button" class="icon-btn" aria-label={t.toolbar.closeLabel} title={t.toolbar.closeTip} onClick={closePanel}>
+              <Icon name="close" size={20} />
+            </button>
+          </header>
+          {/* Keyed, so each panel starts scrolled to the top. */}
+          <div class="window-content" key={panel}>
+            {panel === 'eq' && <EqPanel />}
+            {panel === 'stats' && <StatsPanel />}
+            {panel === 'themes' && <ThemesPanel />}
+            {panel === 'shortcuts' && <ShortcutsPanel />}
+            {panel === 'settings' && <SettingsPanel />}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function Overlay() {
+  const windowed = useUi((s) => (WINDOWED.some((p) => p.id === s.panel) ? s.panel : null))
   const fullLyrics = useUi((s) => s.fullLyrics)
   const cheatSheet = useUi((s) => s.cheatSheet)
   const welcome = useUi((s) => s.welcome)
@@ -67,6 +124,7 @@ function Overlay() {
       <AdBanner />
       <RoomBars />
       <Drawer />
+      {windowed && <PanelWindow panel={windowed} />}
       {songPrompt && <SongPrompt target={songPrompt} />}
       {fullLyrics && <FullLyrics />}
       {cheatSheet && <CheatSheet />}

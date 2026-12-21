@@ -31,6 +31,7 @@ export const ACTIONS = {
   openShortcuts: { group: 'panels', accelerator: 'Ctrl+K', global: false },
   openSettings: { group: 'panels', accelerator: 'Ctrl+,', global: false },
   openRoom: { group: 'panels', accelerator: '', global: false },
+  openStats: { group: 'panels', accelerator: '', global: false },
   cheatSheet: { group: 'app', accelerator: 'Ctrl+/', global: false },
   toggleWindow: { group: 'app', accelerator: 'Ctrl+Alt+M', global: true },
   miniPlayer: { group: 'app', accelerator: 'Ctrl+Alt+P', global: true },

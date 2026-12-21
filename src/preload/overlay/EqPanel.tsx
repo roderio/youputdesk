@@ -43,7 +43,7 @@ function Visualizer({ enabled }: { enabled: boolean }) {
     return () => cancelAnimationFrame(frame)
   }, [enabled, accent])
 
-  return <canvas ref={canvas} class="visualizer" width={344} height={56} />
+  return <canvas ref={canvas} class="visualizer" width={688} height={56} />
 }
 
 function BandSlider({ index, value, onInput }: { index: number; value: number; onInput: (i: number, v: number) => void }) {
@@ -111,8 +111,7 @@ export function EqPanel() {
     <div class={`panel-body eq ${eq.enabled ? '' : 'off'}`}>
       <div class="hero">
         <div>
-          <div class="hero-title">{t.eq.title}</div>
-          <div class="hero-sub">{eq.enabled ? (current ? t.eq.preset(presetName(current, t.eq.presetNames)) : t.eq.custom) : t.eq.off}</div>
+          <div class="hero-title">{eq.enabled ? (current ? t.eq.preset(presetName(current, t.eq.presetNames)) : t.eq.custom) : t.eq.off}</div>
         </div>
         <Switch checked={eq.enabled} label={t.eq.switchLabel} onChange={(enabled) => updateSettings('eq', { enabled })} />
       </div>
