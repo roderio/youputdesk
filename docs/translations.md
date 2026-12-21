@@ -56,6 +56,7 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 | Lyrics | Sözler | دەقی گۆرانی | الكلمات |
 | Room | Oda | ژوور | الغرفة |
 | Listening Rooms / listening room | Dinleme Odaları / dinleme odası | ژوورەکانی گوێگرتن / ژووری گوێگرتن | غرف الاستماع / غرفة استماع |
+| Stats / Listening stats | İstatistik / Dinleme istatistikleri | ئامار / ئاماری گوێگرتن | الإحصاءات / إحصاءات الاستماع |
 | Themes | Temalar | ڕووکارەکان; a theme: ڕووکار | السمات; a theme: سمة |
 | Shortcuts | Kısayollar | کورتبڕەکان | الاختصارات |
 | Settings | Ayarlar | ڕێکخستنەکان | الإعدادات |
@@ -123,6 +124,15 @@ Anything a table leaves out shows in English. Sorani and Arabic wording needs a 
 | X's ad (room wait) | `X reklamda` | `ڕیکلامی X` (ezafe on the Kurdish word) | `إعلان X` |
 | rooms relay (server) | oda sunucusu | سێرڤەری ژوورەکان | خادم الغرف |
 | Invite / invite link | n/a | بانگهێشتکردن / بەستەری بانگهێشت | دعوة / رابط الدعوة |
+
+## Listening stats
+
+| English | tr | ckb | ar |
+|---|---|---|---|
+| listening history | dinleme geçmişi | مێژووی گوێگرتن | سجل الاستماع |
+| listening time | dinleme süresi | کاتی گوێگرتن | وقت الاستماع |
+| play (one listen) | dinleme | جار | مرة |
+| recap card | özet kartı | کارتی پوختە | بطاقة ملخّص |
 
 ## Player, playback and app
 

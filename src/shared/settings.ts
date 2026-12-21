@@ -102,6 +102,8 @@ export type Settings = {
     unisonAsked: boolean
     /** Listening Rooms (sends song IDs, titles, the room's queue and your display name to the YouputDesk relay). */
     rooms: boolean
+    /** Keep a history of what's played, for the Stats panel. It stays on this PC, but is still the person's to switch on. */
+    stats: boolean
   }
   /** Listening Rooms: how you appear to others, and what My queue adds. */
   room: {
@@ -130,7 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mini: { pinned: false },
   onboarding: { done: false, notesSeen: '' },
   playback: { volume: null, smoothTransitions: true, fadeSeconds: 3, fadeInSeconds: 1, skipSilence: true },
-  privacy: { consented: false, onlineLyrics: true, updateChecks: true, unison: false, unisonAsked: false, rooms: false },
+  privacy: { consented: false, onlineLyrics: true, updateChecks: true, unison: false, unisonAsked: false, rooms: false, stats: false },
   room: { name: '', queueIncludesPicks: false },
   roomClient: { id: '' },
 }
@@ -138,8 +140,8 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Settings the page overlay may change. Window, mini player and auth state stay main-process only. */
 export const PAGE_WRITABLE = ['eq', 'theme', 'ui', 'shortcuts', 'notifications', 'discord', 'tray', 'lyrics', 'accessibility', 'onboarding', 'playback', 'privacy', 'room'] as const
 
-/** True once the user has agreed to a feature that talks to a third party. */
-export const allows = (s: Settings, feature: 'onlineLyrics' | 'updateChecks' | 'unison' | 'rooms'): boolean =>
+/** True once the user has agreed to a feature that talks to a third party or keeps a history. */
+export const allows = (s: Settings, feature: 'onlineLyrics' | 'updateChecks' | 'unison' | 'rooms' | 'stats'): boolean =>
   s.privacy.consented && s.privacy[feature] && (feature !== 'unison' || s.privacy.onlineLyrics)
 
 /** Unison is a part of online lyrics the user agreed to before it existed: ask about it once, while lyrics are on. */

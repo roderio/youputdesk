@@ -17,6 +17,7 @@ import { setupSandboxNotice } from './sandbox'
 import { setupSecurity } from './security'
 import { setupShortcuts, teardownShortcuts } from './shortcuts'
 import { focusSplash, isSplashOpen, setupSplash } from './splash'
+import { setupStats } from './stats'
 import { store } from './store'
 import { setupTray } from './tray'
 import { applyIdentity, setupIdentity } from './ua'
@@ -91,6 +92,7 @@ if (!app.requestSingleInstanceLock()) {
     setupNotifications()
     setupPalette()
     setupDiscord()
+    setupStats()
     setupRoom()
     setupLinks()
   })

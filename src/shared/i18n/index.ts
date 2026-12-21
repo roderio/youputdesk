@@ -4,6 +4,7 @@ import { en } from './en'
 import type { Lang } from './format'
 import { tr } from './tr'
 
+export { formatDate } from './dates'
 export { formatNumber, formatSigned, plural, type Lang } from './format'
 
 /** The language setting: one of ours, or 'auto' to follow YouTube Music, then the system. */

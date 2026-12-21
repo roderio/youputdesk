@@ -1,4 +1,6 @@
 /** The English text, and the shape every other language follows. Translators: see docs/translations.md. */
+import { formatNumber, plural } from './format'
+
 // A count parameter must use a name listed in NUMBER_PARAMS in tests/i18n-tables.test.ts, or be added there.
 export const en = {
   /** Words used all over the app. */
@@ -30,6 +32,10 @@ export const en = {
     rooms: {
       title: 'Listening rooms',
       hint: "Listen together with friends. Song IDs and titles, the room's queue and the name you choose go through the YouputDesk rooms relay on Cloudflare, only while you're in a room. Nothing is kept after the room ends",
+    },
+    stats: {
+      title: 'Listening stats',
+      hint: 'Keeps a history of the songs you play, for the Stats panel. It stays on this PC',
     },
     updates: { title: 'Automatic updates', hint: 'Checks GitHub for new versions and installs them when you open the app. Recommended: updates carry security fixes' },
   },
@@ -105,12 +111,12 @@ export const en = {
     privacyTitle: 'Privacy',
     noTracking: {
       title: 'No tracking',
-      hint: "YouputDesk collects no analytics. Its only server is the rooms relay, used just while you're in a listening room. Your settings, lyrics cache and (encrypted) Google sign-in stay on this PC",
+      hint: "YouputDesk collects no analytics. Its only server is the rooms relay, used just while you're in a listening room. Your settings, listening history, lyrics cache and (encrypted) Google sign-in stay on this PC",
       button: 'Privacy policy',
     },
     deleteData: {
       title: 'Delete all my data',
-      hint: 'Signs you out of Google and erases settings, themes, presets and the lyrics cache. YouputDesk then restarts',
+      hint: 'Signs you out of Google and erases settings, themes, presets, listening history and the lyrics cache. YouputDesk then restarts',
       ask: 'Delete…',
       confirm: 'Delete everything',
     },
@@ -138,7 +144,6 @@ export const en = {
 
   /** The Equalizer panel. */
   eq: {
-    title: 'Equalizer',
     switchLabel: 'Equalizer on/off',
     preset: (name: string) => `Preset: ${name}`,
     custom: 'Custom sound',
@@ -259,16 +264,52 @@ export const en = {
       openShortcuts: 'Edit shortcuts',
       openSettings: 'Open settings',
       openRoom: 'Open listening room',
+      openStats: 'Open listening stats',
       cheatSheet: 'Shortcut cheat sheet',
       toggleWindow: 'Show / hide window',
       miniPlayer: 'Mini player',
     },
   },
 
-  /** The toolbar in YouTube Music's top bar, and the drawer's tabs. */
+  /** The Stats panel and its recap card. */
+  stats: {
+    intro: {
+      title: 'See what you listen to',
+      text: 'Your top songs and artists, your listening time, and a recap card to share. It counts from the moment you start.',
+      privacy: 'Your history stays on this PC. You can delete it anytime.',
+      start: 'Start counting',
+    },
+    period: 'Period',
+    periods: { week: '7 days', month: '30 days', all: 'All time' },
+    /** Listening time. The numbers are already formatted. */
+    hoursMinutes: (hours: string, minutes: string) => `${hours} h ${minutes} min`,
+    minutes: (minutes: string) => `${minutes} min`,
+    time: 'Listening time',
+    plays: 'Plays',
+    songs: 'Songs',
+    artists: 'Artists',
+    topSongs: 'Top songs',
+    topArtists: 'Top artists',
+    playCount: (count: number) => plural('en', count, { one: '1 play', other: `${formatNumber('en', count)} plays` }),
+    playSong: (title: string) => `Play ${title}`,
+    empty: 'Nothing counted yet. A song counts after 30 seconds.',
+    emptyPeriod: 'Nothing played in this period.',
+    recapTitle: 'My listening recap',
+    makeRecap: 'Make a recap card',
+    copyImage: 'Copy image',
+    saveImage: 'Save image',
+    copied: 'Image copied',
+    imageFailed: "Couldn't make the image",
+    history: 'History',
+    clear: { title: 'Delete listening history', hint: 'Your stats start again from zero', confirm: 'Delete history' },
+    cleared: 'Listening history deleted',
+    clearFailed: "Couldn't delete the history. Try again",
+  },
+
+  /** The toolbar in YouTube Music's top bar, and the names of the panels in the drawer and the window. */
   toolbar: {
     label: 'YouputDesk',
-    panels: { eq: 'Equalizer', lyrics: 'Lyrics', room: 'Room', themes: 'Themes', shortcuts: 'Shortcuts', settings: 'Settings' },
+    panels: { eq: 'Equalizer', lyrics: 'Lyrics', room: 'Room', stats: 'Stats', themes: 'Themes', shortcuts: 'Shortcuts', settings: 'Settings' },
     /** A button's tip: its name, then its keys. */
     tip: (label: string, keys: string) => `${label} · ${keys}`,
     eqOn: 'Equalizer is on',
@@ -314,7 +355,7 @@ export const en = {
     },
     welcome: {
       title: 'Welcome to YouputDesk',
-      intro: 'Everything YouTube Music does, plus these. Find them anytime in the toolbar at the top right.',
+      intro: 'Everything YouTube Music does, plus these. Find them anytime at the top right; most are under the gear.',
       /** `{keys}` is where the cheat sheet's keys go. */
       shortcutsHint: 'Press {keys} anytime to see every shortcut.',
       start: 'Start listening',
@@ -630,7 +671,7 @@ export const en = {
     deleteData: {
       title: 'Delete all my data',
       message: 'Delete all your YouputDesk data?',
-      detail: 'This signs you out of Google and erases your settings, themes, presets and lyrics cache. YouputDesk then restarts.',
+      detail: 'This signs you out of Google and erases your settings, themes, presets, listening history and lyrics cache. YouputDesk then restarts.',
       confirm: 'Delete everything',
     },
     sandbox: {

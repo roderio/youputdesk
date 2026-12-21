@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { PARTITION } from '../shared/config'
 import { ctx } from './context'
 import { m } from './language'
+import { clearStats } from './stats'
 import { store } from './store'
 
 export async function deleteAllData(): Promise<void> {
@@ -16,6 +17,12 @@ export async function deleteAllData(): Promise<void> {
   }
   for (const dir of ['lyrics-cache-v2', 'lyrics-cache-v3']) {
     await rm(join(app.getPath('userData'), dir), { recursive: true, force: true }).catch(() => {})
+  }
+  try {
+    clearStats()
+  } catch (err) {
+    // A locked file mustn't stop the rest from being erased.
+    console.warn('[YouputDesk] could not erase the listening history', err)
   }
   store.clear()
   ctx.quitting = true
