@@ -36,6 +36,43 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.8.0',
+    items: [
+      {
+        icon: 'stats',
+        title: {
+          en: 'Listening stats',
+          tr: 'Dinleme istatistikleri',
+          ckb: 'ئاماری گوێگرتن',
+          ar: 'إحصاءات الاستماع',
+        },
+        text: {
+          en: 'See your top songs, top artists and listening time by week, month and year, and make a recap card to share. It’s off until you start it, and your history stays on this PC.',
+          tr: 'En çok dinlediğiniz şarkıları ve sanatçıları, dinleme sürenizi haftalık, aylık ve yıllık olarak görün; paylaşmak için bir özet kartı oluşturun. Siz başlatana kadar kapalıdır ve geçmişiniz bu bilgisayarda kalır.',
+          ckb: 'ئەو گۆرانی و هونەرمەندانەی زۆرترین گوێت لێ گرتوون و کاتی گوێگرتنت بەپێی هەفتە، مانگ و ساڵ ببینە، و کارتێکی پوختە بۆ هاوبەشکردن دروست بکە. تا خۆت دەستی پێنەکەیت کوژاوەیە، و مێژووەکەت لەسەر ئەم کۆمپیوتەرە دەمێنێتەوە.',
+          ar: 'اعرض أكثر الأغاني والفنانين استماعًا ووقت استماعك حسب الأسبوع والشهر والسنة، وأنشئ بطاقة ملخّص للمشاركة. تبقى الإحصاءات متوقفة حتى تبدأها، ويبقى سجلّك على هذا الكمبيوتر.',
+        },
+        panel: 'stats',
+      },
+      {
+        icon: 'settings',
+        title: {
+          en: 'One window for your options',
+          tr: 'Seçenekleriniz tek pencerede',
+          ckb: 'یەک پەنجەرە بۆ هەموو هەڵبژاردەکان',
+          ar: 'نافذة واحدة لكل الخيارات',
+        },
+        text: {
+          en: 'Equalizer, Themes, Shortcuts and Settings now open in a larger window. Find them all under the gear at the top. Lyrics and Room keep their own buttons.',
+          tr: 'Ekolayzer, temalar, kısayollar ve ayarlar artık daha büyük bir pencerede açılıyor. Hepsi üstteki dişli simgesinin altında. Şarkı sözleri ve oda kendi düğmelerini koruyor.',
+          ckb: 'ئیکوالایزەر، ڕووکارەکان، کورتبڕەکان و ڕێکخستنەکان ئێستا لە پەنجەرەیەکی گەورەتردا دەکرێنەوە. هەموویان لەژێر ئایکۆنی چەرخەکەی سەرەوەدان. دەقی گۆرانی و ژوور دوگمەی خۆیان هەیە.',
+          ar: 'يُفتح الآن معادل الصوت والسمات والاختصارات والإعدادات في نافذة أكبر. تجدها كلها تحت رمز الترس في الأعلى. وتحتفظ الكلمات والغرفة بزرّيهما.',
+        },
+        panel: 'settings',
+      },
+    ],
+  },
+  {
     version: '0.7.1',
     fixes: true,
     items: [
