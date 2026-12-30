@@ -1,15 +1,14 @@
 # Opens a pull request at microsoft/winget-pkgs that adds a new version, so `winget upgrade` picks it
-# up. Needs a WINGET_TOKEN secret: a classic personal access token with the public_repo scope (it
-# pushes to the roderio/winget-pkgs fork).
+# up. Runs for every published release; run it by hand to submit an older one or to try again.
 #
-# Manual for now: this action can only update a package that already exists in winget-pkgs, and
-# roderio.YouputDesk is still waiting for its first version to be accepted. Once it is, add back
-#   release:
-#     types: [released]
-# under `on:` so every published release is submitted automatically.
+# Needs a WINGET_TOKEN secret: a classic personal access token with the public_repo and workflow scopes.
+# It first brings the roderio/winget-pkgs fork up to date, and without `workflow` GitHub refuses that
+# whenever Microsoft has changed its own workflow files.
 name: Publish to WinGet
 
 on:
+  release:
+    types: [released]
   workflow_dispatch:
     inputs:
       tag:
