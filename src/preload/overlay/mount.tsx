@@ -4,7 +4,7 @@
  * and the overlay (drawer, window, modals, banners) floating above the page.
  */
 import { render } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { isRtl } from '../../shared/i18n'
 import { SEL } from '../../shared/selectors'
 import { registerClickThrough } from '../ads'
@@ -13,7 +13,7 @@ import { accentOf } from '../theme'
 import { AdBanner, Announcer, RoomBars, Toasts } from './Ambient'
 import { EqPanel } from './EqPanel'
 import { Icon } from './icons'
-import { FullLyrics, LyricsPanel } from './Lyrics'
+import { FullLyrics, LyricsPanel, LyricsTools, Wash } from './Lyrics'
 import { CheatSheet, Privacy, SongPrompt, Welcome, WhatsNew } from './Modals'
 import { SettingsPanel } from './SettingsPanel'
 import { ShortcutsPanel } from './ShortcutsPanel'
@@ -29,25 +29,27 @@ const DOCKED = PANELS.filter((p) => !p.window)
 const closePanel = (): void => setState({ panel: null, draftTheme: null })
 const switchTo = (panel: Panel): void => setState({ panel, draftTheme: null })
 
-/** Lyrics and the room, beside the page. */
+/** Lyrics and the room, dropping down from the top bar beside the page. */
 function Drawer() {
   const t = useT()
   const panel = useUi((s) => (DOCKED.some((p) => p.id === s.panel) ? s.panel : null))
-  // Keep the last panel rendered while the drawer slides out.
+  // Keep the last panel rendered while the drawer rolls back up.
   const shown = panel ?? lastPanel
   if (panel) lastPanel = panel
   return (
     <aside class={`drawer ${panel ? 'open' : ''}`} aria-hidden={!panel} inert={!panel}>
+      {shown === 'lyrics' && <Wash />}
       <nav class="tabs" role="tablist">
         {DOCKED.map((p) => (
           <button type="button" role="tab" key={p.id} aria-selected={shown === p.id} class={`tab ${shown === p.id ? 'active' : ''}`}
             onClick={() => switchTo(p.id)}>
-            <Icon name={p.icon} size={18} />
-            <span>{t.toolbar.panels[p.id]}</span>
+            {t.toolbar.panels[p.id]}
           </button>
         ))}
-        <button type="button" class="tab close" aria-label={t.toolbar.closeLabel} data-tip={t.toolbar.closeTip} onClick={closePanel}>
-          <Icon name="close" size={18} />
+        <span class="spacer" />
+        {shown === 'lyrics' && <LyricsTools />}
+        <button type="button" class="icon-btn" aria-label={t.toolbar.closeLabel} data-tip={t.toolbar.closeTip} onClick={closePanel}>
+          <Icon name="close" size={20} />
         </button>
       </nav>
       <div class="drawer-content">
@@ -111,9 +113,28 @@ function PanelWindow({ panel }: { panel: Panel }) {
   )
 }
 
+/** How long full-screen lyrics take to slide back down (`.full-lyrics.leaving`). */
+const LEAVE_MS = 280
+
+/** Whether something is still on screen: while it's open, and for `ms` after that so it can animate away. */
+function useStays(open: boolean, ms: number): boolean {
+  const [stays, setStays] = useState(open)
+  useEffect(() => {
+    if (open) {
+      setStays(true)
+      return
+    }
+    const id = setTimeout(() => setStays(false), ms)
+    return () => clearTimeout(id)
+  }, [open])
+  return open || stays
+}
+
 function Overlay() {
   const windowed = useUi((s) => (WINDOWED.some((p) => p.id === s.panel) ? s.panel : null))
   const fullLyrics = useUi((s) => s.fullLyrics)
+  const still = useUi((s) => s.settings.ui.performanceMode || s.settings.accessibility.reduceMotion)
+  const fullStays = useStays(fullLyrics, still ? 0 : LEAVE_MS)
   const cheatSheet = useUi((s) => s.cheatSheet)
   const welcome = useUi((s) => s.welcome)
   const whatsNew = useUi((s) => s.whatsNew)
@@ -126,7 +147,7 @@ function Overlay() {
       <Drawer />
       {windowed && <PanelWindow panel={windowed} />}
       {songPrompt && <SongPrompt target={songPrompt} />}
-      {fullLyrics && <FullLyrics />}
+      {fullStays && <FullLyrics leaving={!fullLyrics} />}
       {cheatSheet && <CheatSheet />}
       {consented ? welcome && <Welcome /> : <Privacy />}
       {consented && whatsNew && <WhatsNew />}
