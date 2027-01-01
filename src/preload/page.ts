@@ -288,12 +288,17 @@ export function playerVideo(): { videoId: string; playability: string | null } |
 
 /** How long YouTube Music gets to switch songs in place before the page is sent to the song instead. */
 const NAVIGATE_WAIT_MS = 3000
+let navigateTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
  * Play `videoId`: navigate YouTube Music to it in place, the way clicking a song does, or load its watch page if
  * that hasn't taken within 3 s. Returns false if YouTube Music's app element isn't there to navigate.
+ *
+ * Only the newest song is waited for, and only while the player still has the song from before: when songs are picked
+ * quickly, loading the page for an earlier one would undo the later one (and close full screen).
  */
 export function loadVideo(videoId: string): boolean {
+  const before = playerVideo()?.videoId
   let sent = false
   try {
     sent = inPage((id: string) => {
@@ -305,8 +310,10 @@ export function loadVideo(videoId: string): boolean {
   } catch {
     sent = false
   }
-  setTimeout(() => {
-    if (playerVideo()?.videoId !== videoId) location.assign(`/watch?v=${encodeURIComponent(videoId)}`)
+  clearTimeout(navigateTimer)
+  navigateTimer = setTimeout(() => {
+    const now = playerVideo()?.videoId
+    if (now !== videoId && (!now || now === before)) location.assign(`/watch?v=${encodeURIComponent(videoId)}`)
   }, sent ? NAVIGATE_WAIT_MS : 0)
   return sent
 }
