@@ -106,6 +106,11 @@ describe('viewFor', () => {
     expect(viewFor(room, 'h').playedCount).toBe(room.played.length)
   })
 
+  it('shows everyone the same last songs', () => {
+    const item = { uid: 'u1', videoId: 'vid1xxxxxxx', title: 'Song 1', artist: 'Band', duration: 200, addedBy: 'h' }
+    for (const id of ['h', 'o', 'm']) expect(viewFor({ ...room, recent: [item] }, id).recent).toEqual([item])
+  })
+
   it('shows join requests to the host and officers only', () => {
     expect(viewFor(room, 'h').requests).toEqual([{ id: 'r', name: 'R', at: 4 }])
     expect(viewFor(room, 'o').requests).toHaveLength(1)

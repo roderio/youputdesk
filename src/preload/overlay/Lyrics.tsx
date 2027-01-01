@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { IPC, type LyricsQuery, type LyricsResult, type PlayerState, type UnisonLyrics } from '../../shared/ipc'
 import { parseLrc } from '../../shared/lrc'
 import { stripTimestamps } from '../../shared/lyrics-match'
+import type { RoomView } from '../../shared/room/protocol'
 import { clockOffset, fillAt, lineIndexAt, lrcToRich, lyricsScrollTop, withBreaks, wordIndexAt, type RichLine, type RichLyrics, type RichWord } from '../../shared/rich'
 import { SEL } from '../../shared/selectors'
 import { parseTtml, xmlParser } from '../../shared/ttml'
@@ -11,8 +12,10 @@ import { needsUnisonQuestion } from '../../shared/settings'
 import { creditName } from '../../shared/unison'
 import { runAction } from '../actions'
 import { songTime, videoElement } from '../page'
-import { getState, setState, updateSettings, useT, useUi } from '../store'
-import { Icon } from './icons'
+import { getState, openFullScreen, setState, toggleFullPanel, updateSettings, useT, useUi, type FullPanel as Which } from '../store'
+import { FullPanel } from './FullPanel'
+import { Icon, type IconName } from './icons'
+import { clock } from './songs'
 import { Button, fill, IconButton } from './ui'
 
 type Status = 'idle' | 'loading' | 'rich' | 'plain' | 'instrumental' | 'none' | 'error'
@@ -295,6 +298,20 @@ function LyricsBody({ big, fresh }: { big?: boolean; fresh: boolean }) {
   useEffect(() => {
     if (!browsing) follow()
   }, [active.line, scale])
+  // A panel opening beside them, or a resized window, moves every line: the lyrics are at theirs again at once.
+  const isBrowsing = useRef(browsing)
+  isBrowsing.current = browsing
+  useEffect(() => {
+    const box = scroller.current
+    if (!rich || !box) return
+    const resized = new ResizeObserver(() => {
+      if (isBrowsing.current) return
+      placed.current = false
+      followNow.current()
+    })
+    resized.observe(box)
+    return () => resized.disconnect()
+  }, [rich])
 
   if (player?.ad) return <div class="lyrics-empty"><Icon name="info" size={28} /><p>{t.lyrics.adWait}</p></div>
   if (!player) return <div class="lyrics-empty"><Icon name="note" size={28} /><p>{t.lyrics.playSong}</p></div>
@@ -335,7 +352,7 @@ function LyricsBody({ big, fresh }: { big?: boolean; fresh: boolean }) {
   }
 
   // px and vw, not rem: YTM shrinks the root font size, which would make rem text tiny.
-  const size = status === 'plain' ? (big ? '26px' : '18px') : big ? 'clamp(28px, 3.3vw, 64px)' : '26px'
+  const size = status === 'plain' ? (big ? '26px' : '18px') : big ? 'var(--full-size)' : '26px'
   const fontSize = `calc(${size} * ${scale})`
   // Full screen has no footer, so the credit sits right under the last line, clear of the faded bottom edge.
   const footer = big ? null : <CreditLine credit={credit} />
@@ -442,7 +459,7 @@ export function LyricsTools({ full }: { full?: boolean }) {
     <>
       {playing && <IconButton icon="reset" size={18} label={t.lyrics.reload} onClick={reload} />}
       <TextSize />
-      {!full && <IconButton icon="fullscreen" label={t.lyrics.fullScreen} onClick={() => setState({ fullLyrics: true, panel: null })} />}
+      {!full && <IconButton icon="fullscreen" label={t.lyrics.fullScreen} onClick={openFullScreen} />}
     </>
   )
 }
@@ -461,8 +478,6 @@ export function LyricsPanel() {
     </div>
   )
 }
-
-const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 function SeekBar() {
   const t = useT()
@@ -485,11 +500,43 @@ function SeekBar() {
   )
 }
 
-/** Full screen: the cover and the controls beside the lyrics. `leaving` while it slides back down. */
+const PANEL_ICONS: { [id in Which]: IconName } = { queue: 'queue', search: 'search', room: 'people' }
+
+/** One of full screen's buttons for the panel beside the lyrics; pressing it again closes the panel. */
+function PanelButton({ id }: { id: Which }) {
+  const t = useT()
+  const open = useUi((s) => s.fullPanel === id)
+  const label = id === 'room' ? t.toolbar.panels.room : t.full[id].title
+  return (
+    <button type="button" class={`icon-btn ${open ? 'open' : ''}`} data-panel={id} aria-label={label} data-tip={label} aria-expanded={open} onClick={() => toggleFullPanel(id)}>
+      <Icon name={PANEL_ICONS[id]} size={22} />
+    </button>
+  )
+}
+
+/** Shuffle and repeat show the room's while following it: then those are what the song plays by. */
+const ROOM_REPEAT: { [mode in RoomView['repeat']]: PlayerState['repeat'] } = { off: 'none', queue: 'all', one: 'one' }
+function ShuffleButton() {
+  const t = useT()
+  const on = useUi((s) => (!s.room.view || !!s.room.away) && s.player?.shuffle === true)
+  return <IconButton icon="shuffle" size={22} active={on} label={t.mini.shuffle} onClick={() => runAction('shuffle')} />
+}
+function RepeatButton() {
+  const t = useT()
+  const mode = useUi((s) => (s.room.view && !s.room.away ? ROOM_REPEAT[s.room.view.repeat] : s.player?.repeat ?? 'none'))
+  return (
+    <IconButton icon={mode === 'one' ? 'repeatOne' : 'repeat'} size={22} active={mode !== 'none'} label={t.mini.repeat[mode === 'none' ? 'off' : mode]}
+      onClick={() => runAction('repeat')} />
+  )
+}
+
+/** Full screen: the cover and the controls, the lyrics, and a panel beside them when one is open. `leaving` while it slides back down. */
 export function FullLyrics({ leaving }: { leaving: boolean }) {
   const t = useT()
   const song = useUi((s) => (s.player && !s.player.ad ? s.player : null))
   const playing = useUi((s) => !!s.player?.playing)
+  const panel = useUi((s) => s.fullPanel)
+  const tools = useRef<HTMLDivElement>(null)
   const [idle, setIdle] = useState(false)
   const timer = useRef(0)
   const wake = () => {
@@ -497,12 +544,18 @@ export function FullLyrics({ leaving }: { leaving: boolean }) {
     timer.current = window.setTimeout(() => setIdle(true), IDLE_MS)
     setIdle(false)
   }
+  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
     wake()
-    return () => clearTimeout(timer.current)
-  }, [])
+    if (!panel) return
+    return () => {
+      // Closed from inside (Escape): the keyboard goes back to the button that opened it.
+      const root = tools.current?.getRootNode()
+      if (root instanceof ShadowRoot && !root.activeElement) tools.current?.querySelector<HTMLElement>(`[data-panel=${panel}]`)?.focus()
+    }
+  }, [panel])
   return (
-    <div class={`full-lyrics ${leaving ? 'leaving' : ''} ${idle ? 'idle' : ''}`} role="dialog" aria-label={t.lyrics.fullScreen} inert={leaving}
+    <div class={`full-lyrics ${leaving ? 'leaving' : ''} ${panel ? 'with-panel' : idle ? 'idle' : ''}`} role="dialog" aria-label={t.lyrics.fullScreen} inert={leaving}
       onPointerMove={wake} onPointerDown={wake} onKeyDown={wake}>
       <Wash />
       <div class="full-side">
@@ -513,13 +566,19 @@ export function FullLyrics({ leaving }: { leaving: boolean }) {
         </div>
         <SeekBar />
         <div class="full-controls quiet" dir="ltr">
+          <ShuffleButton />
           <IconButton icon="previous" size={26} label={t.mini.previous} onClick={() => runAction('previous')} />
           <IconButton icon={playing ? 'pause' : 'play'} size={30} class="main" label={t.lyrics.playPause} onClick={() => runAction('playPause')} />
           <IconButton icon="next" size={26} label={t.lyrics.next} onClick={() => runAction('next')} />
+          <RepeatButton />
         </div>
       </div>
       <Lyrics big />
-      <div class="full-tools quiet">
+      {panel && <FullPanel panel={panel} />}
+      <div class="full-tools quiet" ref={tools}>
+        <PanelButton id="queue" />
+        <PanelButton id="search" />
+        <PanelButton id="room" />
         <LyricsTools full />
         <IconButton icon="close" label={t.toolbar.closeLabel} onClick={() => setState({ fullLyrics: false })} />
       </div>

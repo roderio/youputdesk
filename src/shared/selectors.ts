@@ -52,7 +52,9 @@ export const SEL = {
   menuOpenerRow: 'ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer, ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer',
   menuOpenerTitle: '.title',
   /** Up next: the queue, its items, and the Automix section holding YouTube Music's own picks. */
+  queue: 'ytmusic-player-queue',
   queueItem: 'ytmusic-player-queue ytmusic-player-queue-item',
+  queueItemPlay: 'ytmusic-play-button-renderer',
   queueCounterpart: '#counterpart-renderer',
   queueAutomix: '#automix-contents',
 } as const

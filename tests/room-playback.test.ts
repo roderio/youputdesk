@@ -386,3 +386,55 @@ describe('shuffle and repeat', () => {
     expect(ok(setRepeat(r, 'h', 'queue')).repeat).toBe('queue')
   })
 })
+
+describe('the last 5 songs', () => {
+  const uids = (r: Room) => r.recent.map((q) => q.uid)
+  /** The load hold runs out, then the song plays to its end. */
+  const finish = (r: Room) => {
+    const start = r.playback.at + LOAD_HOLD_MS + 1
+    const going = tick(r, start)
+    return ok(ended(going, 'h', going.playback.seq, start + 1000 * going.playback.item!.duration))
+  }
+
+  it('lists songs that finished, were skipped, or were replaced by playing another for everyone', () => {
+    let r = playingAt(0)
+    expect(r.recent).toEqual([])
+    r = finish(r)
+    expect(uids(r)).toEqual(['u1'])
+    r = ok(skip(r, 'h', r.playback.seq, r.playback.at))
+    expect(uids(r)).toEqual(['u1', 'u2'])
+    r = ok(playNow(r, 'h', song(9), 'u9', r.playback.at))
+    expect(uids(r)).toEqual(['u1', 'u2', 'u3'])
+    expect(r.recent.at(-1)).toEqual({ ...song(3), uid: 'u3', addedBy: 'a' })
+  })
+
+  it('keeps the newest 5, oldest first', () => {
+    let r = ok(playNow(base(), 'h', song(1), 'u1', T))
+    for (let i = 2; i <= 8; i++) r = ok(playNow(r, 'h', song(i), `u${i}`, T))
+    expect(uids(r)).toEqual(['u3', 'u4', 'u5', 'u6', 'u7'])
+  })
+
+  it("doesn't list a song again each time it repeats", () => {
+    for (const mode of ['one', 'queue'] as const) {
+      let r = ok(setRepeat(ok(playNow(base(), 'h', song(1), 'u1', T)), 'h', mode))
+      r = finish(finish(r))
+      expect(r.playback.item?.uid).toBe('u1')
+      expect(r.recent).toEqual([])
+    }
+  })
+
+  it('keeps the list when Repeat queue starts the queue over', () => {
+    let r = ok(setRepeat(ok(add(ok(playNow(base(), 'h', song(1), 'u1', T)), 'h', song(2), 'u2', T)), 'h', 'queue'))
+    r = finish(finish(r))
+    expect(r.playback.item?.uid).toBe('u1')
+    expect(uids(r)).toEqual(['u1', 'u2'])
+  })
+
+  it('lists the last song when the room goes quiet, and nothing for a silent room', () => {
+    let r = finish(ok(playNow(base(), 'h', song(1), 'u1', T)))
+    expect(r.playback.item).toBeNull()
+    expect(uids(r)).toEqual(['u1'])
+    r = ok(add(r, 's', song(2), 'u2', T))
+    expect(uids(r)).toEqual(['u1'])
+  })
+})

@@ -164,7 +164,7 @@ function tryInvite(): void {
 /** An invite link was opened: show the Room tab, and join now or once the person is ready. */
 function acceptInvite(roomId: string): void {
   const r = room()
-  setState({ panel: 'room' })
+  setState(getState().fullLyrics ? { fullPanel: 'room' } : { panel: 'room' })
   if (r.view?.id === roomId && r.phase !== 'idle') return
   if (r.phase !== 'idle') {
     patch({ pendingLink: roomId })

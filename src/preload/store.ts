@@ -10,6 +10,9 @@ import type { RoomUi } from './room'
 
 export type Panel = 'eq' | 'lyrics' | 'room' | 'stats' | 'themes' | 'shortcuts' | 'settings'
 
+/** What full screen shows beside the lyrics. */
+export type FullPanel = 'queue' | 'search' | 'room'
+
 export interface Toast {
   id: number
   text: string
@@ -24,6 +27,7 @@ export interface UiState {
   ad: AdState
   panel: Panel | null
   fullLyrics: boolean
+  fullPanel: FullPanel | null
   /** How many times Reload was pressed for a song's lyrics. */
   lyricsReload?: { videoId: string; times: number }
   cheatSheet: boolean
@@ -115,5 +119,10 @@ export function toast(text: string, icon?: string, action?: Toast['action']): vo
 }
 
 export function openPanel(panel: Panel | null): void {
+  // Full screen covers the page's panels; the room has a place of its own there.
+  if (state.fullLyrics && panel === 'room') return toggleFullPanel('room')
   setState({ panel: state.panel === panel ? null : panel })
 }
+
+export const openFullScreen = (): void => setState({ fullLyrics: true, fullPanel: null, panel: null })
+export const toggleFullPanel = (panel: FullPanel): void => setState({ fullPanel: state.fullPanel === panel ? null : panel })

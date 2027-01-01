@@ -48,6 +48,19 @@ export type GateResult =
 const notice = (cmd: Exclude<GateCmd, 'playPause'>, t: Messages['room']): string =>
   ({ next: t.notice.next, previous: t.notice.previous, seekBy: t.notice.seek, seekTo: t.notice.seek, shuffle: t.notice.shuffle, repeat: t.notice.repeat })[cmd]
 
+/**
+ * What playing something from the app's own lists (search, playlists) does. A click on the page asks first; here the
+ * button already says "for everyone" to those who may, so only people without control are asked. A silent room takes
+ * the song as its first one, which anyone may add.
+ */
+export type PlayChoice = 'local' | 'own' | 'everyone' | 'ask' | 'add'
+export function playChoice(ctx: Pick<GateCtx, 'inRoom' | 'away' | 'canControl' | 'hasSong'>): PlayChoice {
+  if (!ctx.inRoom) return 'local'
+  if (ctx.away) return 'own'
+  if (ctx.canControl) return 'everyone'
+  return ctx.hasSong ? 'ask' : 'add'
+}
+
 /** The order YouTube Music's own repeat button steps through. */
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'queue', queue: 'one', one: 'off' }
 

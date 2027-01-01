@@ -22,7 +22,8 @@ It then adds what the browser tab can't do:
 
 - **Equalizer**: 10 bands, presets, bass boost, loudness normalization and a limiter so boosts never distort
 - **Smooth transitions**: songs fade out at the end and the next one fades in, and silent endings are skipped
-- **Synced lyrics**: word by word where [Unison](https://unison.betterlyrics.org) has them, line by line from [LRCLIB](https://lrclib.net) otherwise. Click a line to jump there, full-screen mode
+- **Synced lyrics**: word by word where [Unison](https://unison.betterlyrics.org) has them, line by line from [LRCLIB](https://lrclib.net) otherwise. Click a line to jump there
+- **Full screen**: the cover, lyrics and controls, with your queue, search and playlists, or your room in a panel beside them
 - **Tray and mini player**: keeps playing when closed; a small always-on-top player you can drag anywhere
 - **Windows integration**: taskbar play/pause buttons and progress, media keys and the Windows media overlay
 

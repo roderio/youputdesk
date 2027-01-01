@@ -37,6 +37,7 @@ export function newRoom(id: string, host: Who, now: number, inviteKey = ''): Roo
     playback: { item: null, seq: 0, playing: false, position: 0, at: now, loadHoldUntil: null, held: false },
     repeat: 'off',
     played: [],
+    recent: [],
     voting: true,
     votes: { skip: [], continue: {} },
   }
@@ -48,6 +49,7 @@ export function upgradeRoom(room: Room): Room {
     ...room,
     repeat: room.repeat ?? 'off',
     played: room.played ?? [],
+    recent: room.recent ?? [],
     voting: room.voting ?? true,
     votes: room.votes ?? { skip: [], continue: {} },
     members: room.members.map((m) => (m.solo === undefined ? { ...m, solo: false } : m)),

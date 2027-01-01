@@ -122,6 +122,7 @@ async function start(): Promise<void> {
     ad: { active: false, skippable: false },
     panel: null,
     fullLyrics: false,
+    fullPanel: null,
     cheatSheet: false,
     welcome: false,
     whatsNew: false,

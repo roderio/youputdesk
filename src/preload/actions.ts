@@ -6,7 +6,7 @@ import { skipAd } from './ads'
 import { changeVolume, clickRating, clickToggle, playerCommand, readPlayer, readToggles } from './page'
 import { roomGate } from './room-controls'
 import { formatNumber } from '../shared/i18n'
-import { currentMessages, getState, openPanel, setState, toast, updateSettings } from './store'
+import { currentMessages, getState, openFullScreen, openPanel, setState, toast, updateSettings } from './store'
 
 export type Command = ActionId | 'seekTo'
 
@@ -62,6 +62,9 @@ export function runAction(id: Command, arg?: number): void {
       // YTM updates the button a moment after the click.
       setTimeout(() => {
         const { shuffle, repeat } = readToggles()
+        // Full screen's buttons show it at once instead of at the player's next reading.
+        const { player } = getState()
+        if (player) setState({ player: { ...player, shuffle, repeat } })
         if (id === 'repeat') toast(repeat === 'one' ? t.toasts.repeatOne : repeat === 'all' ? t.toasts.repeatAll : t.toasts.repeatOff, 'repeat')
         else toast(shuffle === null ? t.toasts.shuffled : shuffle ? t.toasts.shuffleOn : t.toasts.shuffleOff, 'shuffle')
       }, 300)
@@ -104,7 +107,8 @@ export function runAction(id: Command, arg?: number): void {
       openPanel('settings')
       break
     case 'fullLyrics':
-      setState({ fullLyrics: !s.fullLyrics, panel: null })
+      if (s.fullLyrics) setState({ fullLyrics: false })
+      else openFullScreen()
       break
     case 'cheatSheet':
       setState({ cheatSheet: !s.cheatSheet })

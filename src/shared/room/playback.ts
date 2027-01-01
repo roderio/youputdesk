@@ -4,7 +4,7 @@
  */
 import { can, findMember } from './members'
 import {
-  fail, LOAD_HOLD_MS, MAX_ADD, MAX_PLAYED, MAX_QUEUE, okResult,
+  fail, LOAD_HOLD_MS, MAX_ADD, MAX_PLAYED, MAX_QUEUE, MAX_RECENT, okResult,
   type AddResult, type AdInfo, type Member, type NewItem, type Playback, type QueueItem, type Result, type Room,
 } from './types'
 import type { Permission } from './members'
@@ -41,7 +41,10 @@ function settle(room: Room, now: number): Room {
   return pb === room.playback ? room : { ...room, playback: pb }
 }
 
-/** Starts `item` (or silence) as a new song: everyone loads it afresh and the room waits for them. */
+/**
+ * Starts `item` (or silence) as a new song: everyone loads it afresh and the room waits for them. The song it takes over
+ * from goes onto `recent`, unless it's the same one starting again.
+ */
 function newSong(room: Room, item: QueueItem | null, now: number): Room {
   const playback: Playback = {
     item,
@@ -55,7 +58,9 @@ function newSong(room: Room, item: QueueItem | null, now: number): Room {
   const members = room.members.map((m) => ({ ...m, loaded: false, cantPlay: false, continuedWithout: false }))
   // Skip votes were about the song that just ended; votes to go on without someone last as long as their ad.
   const votes = room.votes.skip.length ? { ...room.votes, skip: [] } : room.votes
-  return settle({ ...room, members, playback, votes }, now)
+  const done = room.playback.item
+  const recent = done && done.uid !== item?.uid ? [...room.recent, done].slice(-MAX_RECENT) : room.recent
+  return settle({ ...room, members, playback, votes, recent }, now)
 }
 
 /**

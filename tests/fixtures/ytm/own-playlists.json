@@ -1,0 +1,166 @@
+{
+ "contents": {
+  "singleColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "gridRenderer": {
+           "items": [
+            {
+             "musicTwoRowItemRenderer": {
+              "title": {
+               "runs": [
+                {
+                 "text": "New playlist"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "createPlaylistEndpoint": {}
+              }
+             }
+            },
+            {
+             "musicTwoRowItemRenderer": {
+              "thumbnailRenderer": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.googleusercontent.com/x8RUrudGFOZJy8M_t8R_O_ZDdAowcacKQnEW5xW_4MGx89gicGJ4TNpWVtHje0Gl1_QiLI0aWRT5vLc=w226-h226-l90-rj",
+                   "width": 226,
+                   "height": 226
+                  },
+                  {
+                   "url": "https://yt3.googleusercontent.com/x8RUrudGFOZJy8M_t8R_O_ZDdAowcacKQnEW5xW_4MGx89gicGJ4TNpWVtHje0Gl1_QiLI0aWRT5vLc=w544-h544-l90-rj",
+                   "width": 544,
+                   "height": 544
+                  }
+                 ]
+                }
+               }
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "The Hit List",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLRDCLAK5uy_mSa1Tjtr3LhAb-hm5wd74gSBEaYoNQ9Dc"
+                  }
+                 }
+                }
+               ]
+              },
+              "subtitle": {
+               "runs": [
+                {
+                 "text": "Al Shami"
+                },
+                {
+                 "text": ", "
+                },
+                {
+                 "text": "Elyanna"
+                },
+                {
+                 "text": ", "
+                },
+                {
+                 "text": "Tame Impala"
+                },
+                {
+                 "text": ", "
+                },
+                {
+                 "text": "LISA"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "VLRDCLAK5uy_mSa1Tjtr3LhAb-hm5wd74gSBEaYoNQ9Dc"
+               }
+              }
+             }
+            },
+            {
+             "musicTwoRowItemRenderer": {
+              "thumbnailRenderer": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.googleusercontent.com/Ge7Tj7HABi8SCX5xirf2BiXqAMnbzIeuO2_RJXVhCsmMxVPg8at3CYaZyZ_H60jVxwICuCGcdpylCT3D=w226-h226-l90-rj",
+                   "width": 226,
+                   "height": 226
+                  },
+                  {
+                   "url": "https://yt3.googleusercontent.com/Ge7Tj7HABi8SCX5xirf2BiXqAMnbzIeuO2_RJXVhCsmMxVPg8at3CYaZyZ_H60jVxwICuCGcdpylCT3D=w544-h544-l90-rj",
+                   "width": 544,
+                   "height": 544
+                  }
+                 ]
+                }
+               }
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "RELEASED",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLRDCLAK5uy_mC3tHtlDlzdSAyD3fIb0fWjPAvbXxSEjQ"
+                  }
+                 }
+                }
+               ]
+              },
+              "subtitle": {
+               "runs": [
+                {
+                 "text": "كيمو الديب"
+                },
+                {
+                 "text": ", "
+                },
+                {
+                 "text": "مصطفي الجن وهادي الصغير - تيم الابداع"
+                },
+                {
+                 "text": ", "
+                },
+                {
+                 "text": "Didine Canon 16"
+                },
+                {
+                 "text": ", "
+                },
+                {
+                 "text": "Doja Cat"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "VLRDCLAK5uy_mC3tHtlDlzdSAyD3fIb0fWjPAvbXxSEjQ"
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

@@ -140,14 +140,17 @@ function Overlay() {
   const whatsNew = useUi((s) => s.whatsNew)
   const consented = useUi((s) => s.settings.privacy.consented)
   const songPrompt = useUi((s) => s.room.songPrompt)
+  // Later ones are on top: full screen covers the page's panels, but not an ad's Skip or the room's notices. Keyed, so
+  // they move instead of starting over.
+  const notices = [<AdBanner key="ad" />, <RoomBars key="room" />]
   return (
     <>
-      <AdBanner />
-      <RoomBars />
-      <Drawer />
-      {windowed && <PanelWindow panel={windowed} />}
-      {songPrompt && <SongPrompt target={songPrompt} />}
-      {fullStays && <FullLyrics leaving={!fullLyrics} />}
+      {!fullStays && notices}
+      <Drawer key="drawer" />
+      {windowed && <PanelWindow key="window" panel={windowed} />}
+      {fullStays && <FullLyrics key="full" leaving={!fullLyrics} />}
+      {fullStays && notices}
+      {songPrompt && <SongPrompt key="prompt" target={songPrompt} />}
       {cheatSheet && <CheatSheet />}
       {consented ? welcome && <Welcome /> : <Privacy />}
       {consented && whatsNew && <WhatsNew />}

@@ -25,6 +25,7 @@ const initial = (language: UiState['language']): UiState => ({
   ad: { active: false, skippable: false },
   panel: 'settings',
   fullLyrics: false,
+  fullPanel: null,
   cheatSheet: false,
   welcome: false,
   whatsNew: false,
