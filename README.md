@@ -59,9 +59,13 @@ scoop bucket add roderio https://github.com/roderio/scoop-bucket
 scoop install youputdesk
 ```
 
-**winget:** coming soon. The package is
-[waiting for approval](https://github.com/microsoft/winget-pkgs/pull/490360); once it's in, you'll be able to
-run `winget install roderio.YouputDesk`.
+**winget:**
+
+```powershell
+winget install roderio.YouputDesk
+```
+
+New versions can take a few days to reach winget. The app updates itself either way.
 
 **Portable:** download `YouputDesk-<version>-portable.exe` (or the smaller `-x64` / `-arm64` one for your PC)
 and run it from anywhere, even a USB stick. It keeps its data in a `YouputDesk-data` folder beside the exe and
