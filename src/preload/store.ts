@@ -24,6 +24,8 @@ export interface UiState {
   ad: AdState
   panel: Panel | null
   fullLyrics: boolean
+  /** How many times Reload was pressed for a song's lyrics. */
+  lyricsReload?: { videoId: string; times: number }
   cheatSheet: boolean
   welcome: boolean
   /** The What's new window is open. */

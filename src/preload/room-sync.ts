@@ -9,11 +9,11 @@ import type { PlayerState } from '../shared/ipc'
 import type { RoomView } from '../shared/room/protocol'
 import type { NewItem } from '../shared/room/types'
 import { positionAt } from '../shared/room/playback'
-import { pageStartBegins, startedOwn, syncStep, type SyncLocal } from '../shared/room/sync'
+import { IN_STEP, lagStep, pageStartBegins, playbackKey, startedOwn, syncStep, type Lag, type SyncLocal } from '../shared/room/sync'
 import { fillerId } from '../shared/room/ui'
 import { adReport, adSkipState, type AdNow, type AdReported } from '../shared/room/wait'
 import { readAdInfo } from './ads'
-import { loadVideo, playerCommand, playerVideo, readPlayer } from './page'
+import { loadVideo, playerCommand, playerVideo, readPlayer, videoElement } from './page'
 import { clearSongClick, gateCtx, lastSongClick, markOwn, ownRecently, personActedRecently, roomGate } from './room-controls'
 import { inRoom, openSongPrompt, sendRoom, serverNow, setAway, setOutOfSync } from './room'
 import { currentMessages, getState, subscribe, toast } from './store'
@@ -51,6 +51,10 @@ interface Memory {
   pageStart: { at: number } | null
   /** When this player last showed an ad. */
   adSeenAt: number
+  /** Whether this player is keeping up with the room. */
+  lag: Lag
+  /** What the room was doing (playbackKey) when the app last moved this player to its moment. */
+  sentFor: string
 }
 
 let memory: Memory | null = null
@@ -64,7 +68,13 @@ function log(entry: string): void {
 const brief = (l: SyncLocal) => `${l.videoId}@${l.position.toFixed(1)}${l.playing ? '>' : '||'}`
 
 const toLocal = (p: PlayerState | null): SyncLocal | null =>
-  p ? { videoId: p.videoId, position: p.position, playing: p.playing, ad: p.ad } : null
+  p ? { videoId: p.videoId, position: p.position, playing: p.playing, ad: p.ad, buffering: isBuffering() } : null
+
+/** The player calls loading "playing"; the element knows whether there's anything to play. */
+function isBuffering(): boolean {
+  const video = videoElement()
+  return !!video && (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)
+}
 
 const itemOf = (p: PlayerState): NewItem | null =>
   p.title && Number.isFinite(p.duration) && p.duration > 0 ? { videoId: p.videoId, title: p.title, artist: p.artist, duration: p.duration } : null
@@ -239,14 +249,16 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
   if (memory?.roomId !== view.id) {
     memory = {
       roomId: view.id, reported: { loaded: 0, ended: 0 }, sittingOut: null, loading: null, silentFrom: null,
-      ad: { reportedAt: null, skip: '', endedAt: 0 }, last: null, pageStart: null, adSeenAt: 0,
+      ad: { reportedAt: null, skip: '', endedAt: 0 }, last: null, pageStart: null, adSeenAt: 0, lag: IN_STEP, sentFor: '',
     }
   }
   const m = memory
   const pb = view.playback
   // Sitting a song out ends with it ("You'll rejoin at the next one"), and so does being out of sync.
   if (m.sittingOut !== null && m.sittingOut !== pb.seq) m.sittingOut = null
-  setOutOfSync(m.sittingOut !== null)
+  // On your own, or with nothing playing, there's nothing to keep up with.
+  if (away || m.sittingOut !== null || pb.item === null) m.lag = IN_STEP
+  setOutOfSync(m.sittingOut !== null || m.lag.behind)
   keepGoing(m, player)
   const adInfo = readAdInfo()
   const starting = pb.item !== null && pageStart(m, player, view, adInfo !== null)
@@ -263,8 +275,18 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
   if (away) m.loading = null
   else if (m.sittingOut === null && checkCantPlay(m, pb.seq, pb.item.videoId)) return
 
+  if (!away && m.sittingOut === null) {
+    const { behind } = m.lag
+    m.lag = lagStep(m.lag, local, view, serverNow())
+    if (m.lag.behind && !behind && local) log(`can't keep up: ${brief(local)}, room at ${positionAt(pb, serverNow()).toFixed(1)}`)
+    setOutOfSync(m.lag.behind)
+  }
+
   for (let i = 0; i < MAX_STEPS; i++) {
-    const a = syncStep(local, view, serverNow(), { away, sittingOut: m.sittingOut === pb.seq, reported: m.reported })
+    const a = syncStep(local, view, serverNow(), {
+      away, sittingOut: m.sittingOut === pb.seq, reported: m.reported,
+      behind: m.lag.behind, settling: !!local?.buffering && m.sentFor === playbackKey(pb),
+    })
     switch (a.do) {
       case 'none':
         break
@@ -281,6 +303,7 @@ export function syncRoom(player: PlayerState | null = readPlayer()): void {
         continue
       case 'seek':
         markOwn('seek')
+        m.sentFor = playbackKey(pb)
         playerCommand('seekTo', a.position)
         if (local) local = { ...local, position: a.position }
         continue
@@ -305,6 +328,8 @@ export function catchUp(): void {
   if (memory) {
     memory.sittingOut = null
     memory.loading = null
+    memory.lag = IN_STEP
+    memory.sentFor = ''
   }
   // A song clicked while away was for you alone; it isn't one to ask about now.
   clearSongClick()

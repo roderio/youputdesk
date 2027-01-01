@@ -19,14 +19,14 @@ const PHYSICAL = /(^|[\s{;])(left|right)\s*:|(margin|padding|border)-(left|right
 /** Lines that stay physical on purpose; each needs a reason. */
 const ALLOWED: Array<[RegExp, string]> = [
   [/left: 50%/, 'centring: left 50% with translate(-50%)'],
-  [/top: 72px; right: 12px|translateX\(calc\(100%|ytm-rtl|translateX\(calc\(-100%/, 'the drawer sits on the side YouTube Music uses, not ours'],
+  [/top: 72px; right: 12px|ytm-rtl/, 'the drawer sits on the side YouTube Music uses, not ours'],
   [/\.db-scale|\.vslider|\.bands/, 'EQ: the frequency axis and its dB scale stay left to right'],
   [/\.sw-|\.swatch/, 'theme swatch draws YouTube Music itself, not our layout'],
   [/\.global-toggle\[data-tip\]/, 'tooltip pinned to the button edge, with an explicit rtl pair'],
   [/:host\(\[dir=rtl\]\)/, 'the rtl overrides themselves'],
   [/:dir\(rtl\)/, 'per-line direction of song text'],
-  [/\.lyrics\.synced p \{/, 'transform origin of a line follows its own script via :dir()'],
-  [/\.lyrics\.synced p\.right/, 'second singer: text-align end, origin by :dir()'],
+  [/\.lyrics\.synced \.ln \{/, 'transform origin of a line follows its own script via :dir()'],
+  [/\.lyrics\.synced \.ln\.right/, 'second singer: text-align end, origin by :dir()'],
   [/\.fill \{|\.progress::before|top: 3px; right: 3px|transform-origin: left; transform: scaleX\(0\)|\.controls|\.times/, 'mini player and updater: seek/progress bars and controls keep their direction'],
   [/:root\[dir=rtl\]/, 'rtl overrides of the small windows'],
 ]

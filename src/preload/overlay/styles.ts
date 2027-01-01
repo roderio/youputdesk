@@ -1,6 +1,6 @@
 /**
  * Overlay styles (inside shadow roots). Animations only touch transform and opacity so they
- * stay on the compositor; performance mode (:host(.perf)) turns them and all blur off.
+ * stay on the compositor (and the drawer's clip, as it unrolls); performance mode (:host(.perf)) turns them and all blur off.
  */
 export const STYLES = /* css */ `
 :host {
@@ -77,24 +77,18 @@ h2, h3, p { margin: 0; }
   background: var(--bg); border: 1px solid var(--line); border-radius: 20px;
   box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.3);
   backdrop-filter: blur(24px) saturate(1.2);
-  transform: translateX(calc(100% + 24px)); opacity: 0; visibility: hidden;
-  transition: transform 300ms var(--ease), opacity 200ms, visibility 0s 300ms;
+  /* Drops down from the top bar: it unrolls from its top edge. Open, the clip leaves room for the shadow and tooltips. */
+  isolation: isolate; clip-path: inset(0 0 100% 0 round 20px); transform: translateY(-16px); opacity: 0; visibility: hidden;
+  transition: clip-path 240ms var(--ease), transform 240ms var(--ease), opacity 160ms 60ms, visibility 0s 240ms;
 }
+.drawer.open { clip-path: inset(-100px round 20px); transform: none; opacity: 1; visibility: visible; transition: clip-path 420ms var(--ease), transform 420ms var(--ease), opacity 120ms, visibility 0s; }
 /* The drawer sits on the side YouTube Music itself uses (its own direction, not our language). */
-:host(.ytm-rtl) .drawer { right: auto; left: 12px; transform: translateX(calc(-100% - 24px)); }
-:host(.ytm-rtl) .drawer.open { transform: none; }
-.drawer.open { transform: none; opacity: 1; visibility: visible; transition: transform 320ms var(--ease), opacity 160ms, visibility 0s; }
+:host(.ytm-rtl) .drawer { right: auto; left: 12px; }
 :host(.perf) .drawer { background: var(--bg-solid); }
-.tabs { display: flex; gap: 2px; padding: 8px; border-bottom: 1px solid var(--line); }
-.tab {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px;
-  border-radius: 12px; font-size: 11px; color: var(--muted); transition: background-color 150ms, color 150ms;
-}
-.tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab:hover { background: var(--raise); color: var(--text); }
-.tab.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.tab.close { flex: 0 0 40px; justify-content: center; }
-.tab.close [data-tip]::after, .tab.close::after { top: auto; bottom: calc(100% + 8px); }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 10px 10px 4px; padding-inline-start: 22px; }
+.tabs .spacer { flex: 1; }
+.tab { padding: 8px 0; margin-inline-end: 18px; font-size: 15px; font-weight: 600; color: var(--muted); transition: color 150ms; }
+.tab:hover, .tab.active { color: var(--text); }
 .drawer-content { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
 .panel-body { padding: 16px 18px 22px; display: flex; flex-direction: column; gap: 16px; animation: panel-in 260ms var(--ease); }
 @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
@@ -231,42 +225,72 @@ button.st-item:disabled { cursor: default; }
 .eq.off .bands, .eq.off .chips { opacity: 0.55; }
 
 /* ---------- Lyrics ---------- */
-.now-playing { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.now-playing img, .art-placeholder { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; background: var(--raise); display: grid; place-items: center; color: var(--faint); }
-.np-text { flex: 1; min-width: 0; }
-.np-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-artist { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.font-controls { display: flex; }
-.lyrics-panel { position: relative; height: 100%; padding-bottom: 12px; }
-.lyrics { position: relative; flex: 1; min-height: 240px; max-height: calc(100vh - 330px); overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
-.lyrics p { padding: 6px 4px; font-weight: 600; line-height: 1.35; }
-/* "Lift": a word (or, for line-timed lyrics, the whole line) turns white and lifts as it's sung, with an accent glow. */
-.lyrics.synced p { color: rgba(255,255,255,0.32); cursor: pointer; border-radius: 10px; transform-origin: left center; transition: color 250ms, transform 260ms var(--ease), text-shadow 260ms; }
-.lyrics.synced p:hover { color: rgba(255,255,255,0.6); }
-.lyrics.synced p.past { color: rgba(255,255,255,0.5); }
-.lyrics.synced p:dir(rtl) { transform-origin: right center; }
-.lyrics.synced p.right { text-align: end; transform-origin: right center; }
-.lyrics.synced p.right:dir(rtl) { transform-origin: left center; }
-.lyrics.synced p.bg { font-size: 0.75em; font-style: italic; padding-top: 0; }
-.lyrics.synced p.lt.now { color: #fff; transform: translateY(-2px) scale(1.03); text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* The cover behind the lyrics, in the panel and in full screen. */
+.wash { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--bg-solid); }
+.wash div { position: absolute; inset: -90px; background: center / cover no-repeat; filter: blur(70px) saturate(1.25); transform: translateZ(0); }
+.wash::after { content: ""; position: absolute; inset: 0; background: rgba(7,10,14,0.68); }
+.text-size { position: relative; display: inline-flex; }
+.text-size-pop { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.45); animation: pop-in 160ms var(--ease); }
+.text-size-pop input { width: 130px; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px); } }
+
+.lyrics-panel { position: relative; height: 100%; padding: 0 22px 14px; gap: 10px; }
+.lyrics-area { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.lyrics { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 9%, #000 78%, transparent); }
+.lyrics p { font-weight: 600; line-height: 1.35; }
+.lyrics.synced { padding-top: 40px; }
+/* The line being sung is the biggest and brightest; the rest fade with distance, and what's over fades most. */
+.lyrics.synced .ln { margin-bottom: 0.78em; cursor: pointer; opacity: 0.4; transform: scale(0.9); transform-origin: left center; text-wrap: balance; transition: opacity 420ms, transform 420ms var(--ease); }
+.lyrics.synced .ln:dir(rtl) { transform-origin: right center; }
+.lyrics.synced .ln.d1 { opacity: 0.58; }
+.lyrics.synced .ln.d2 { opacity: 0.48; }
+.lyrics.synced .ln.past { opacity: 0.3; }
+.lyrics.synced.browsing .ln { opacity: 0.78; }
+.lyrics.synced .ln.now, .lyrics.synced .ln:hover { opacity: 1; }
+.lyrics.synced .ln.now { transform: none; }
+.lyrics.synced .ln p { font-weight: 700; line-height: 1.18; letter-spacing: -0.012em; }
+.lyrics.synced .ln p.bg { margin-top: 0.3em; font-size: 0.62em; font-weight: 600; letter-spacing: 0; opacity: 0.85; }
+/* Second singer: set in a little in the panel, on the other side in full screen. */
+.lyrics.synced .ln.right { padding-inline-start: 1.5em; }
+.full-lyrics .lyrics.synced .ln.right { padding-inline-start: 0; text-align: end; transform-origin: right center; }
+.full-lyrics .lyrics.synced .ln.right:dir(rtl) { transform-origin: left center; }
 .lyrics.synced .wg { display: inline-block; white-space: nowrap; }
-.lyrics.synced .w { display: inline-block; white-space: pre; transition: color 180ms, transform 260ms var(--ease), text-shadow 260ms; }
-.lyrics.synced p.now .w.sung { color: #fff; transform: translateY(-2px); }
-.lyrics.synced p.now .w.cur { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 80%, transparent); }
-/* Performance mode and Reduce motion: only colours change. */
-:host(.perf) .lyrics.synced p, :host(.perf) .lyrics.synced .w, :host(.rm) .lyrics.synced p, :host(.rm) .lyrics.synced .w { transform: none !important; text-shadow: none !important; }
+/* The padding keeps tall and deep letters inside the box the fill is painted in. */
+.lyrics.synced .w { display: inline-block; white-space: pre; padding: 0.2em 0; margin: -0.2em 0; }
+/* Opacity, not a see-through colour: joined Arabic letters overlap, and would show brighter where they do. */
+.lyrics.synced .ln.now .w { color: #fff; opacity: 0.5; }
+.lyrics.synced .ln.now .w.sung { opacity: 1; }
+/* A word fills as it's sung, in the direction it's read. */
+.lyrics.synced .ln.now .w.fill { --to: 90deg; color: transparent; background-clip: text; background-image: linear-gradient(var(--to), #fff calc(var(--p, 0) * 114% - 14%), rgba(255,255,255,0.5) calc(var(--p, 0) * 114%)); }
+.lyrics.synced .ln.now .w.fill:dir(rtl) { --to: 270deg; }
+/* A long wait: a bar that fills until the singing starts again. */
+.lyrics.synced .ln.gap { cursor: default; padding: 0.3em 0; }
+.gap i { display: block; width: 3.2em; height: 0.2em; min-height: 4px; border-radius: 1em; background: rgba(255,255,255,0.3); overflow: hidden; }
+.gap i::after { content: ""; display: block; height: 100%; border-radius: inherit; background: #fff; transform: translateX(calc((var(--p, 0) - 1) * 100%)); }
+.gap:dir(rtl) i::after { transform: translateX(calc((1 - var(--p, 0)) * 100%)); }
+.gap.past i::after { transform: none !important; }
+.back-wrap { position: absolute; inset-inline: 0; bottom: 44px; z-index: 3; display: flex; justify-content: center; pointer-events: none; opacity: 0; transform: translateY(12px); transition: opacity 200ms, transform 260ms var(--ease); }
+.back-wrap.show { opacity: 1; transform: none; }
+.back-to-line { padding: 9px 16px; border-radius: 999px; background: #fff; color: #101418; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+.show .back-to-line { pointer-events: auto; }
+/* Performance mode and Reduce motion: only colours change, a whole word at a time. */
+:host(.perf) .lyrics.synced .ln, :host(.rm) .lyrics.synced .ln { transform: none; }
+:host(.perf) .lyrics.synced .ln.now .w.fill, :host(.rm) .lyrics.synced .ln.now .w.fill { color: #fff; background: none; }
+:host(.hc) .lyrics.synced .ln:not(.now) { opacity: 0.8; }
+:host(.hc) .lyrics.synced .ln.now .w:not(.sung) { opacity: 0.75; }
 /* The one-time question about Unison, over the lyrics. */
 .ask-wrap { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8,8,11,0.6); backdrop-filter: blur(3px); animation: fade-in 200ms var(--ease); }
 .ask-card { max-width: 360px; padding: 18px; border-radius: var(--radius); background: var(--bg-solid); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 8px; }
 .ask-card h3 { font-size: 15px; }
 .ask-card p { color: var(--muted); line-height: 1.45; }
 .ask-card .actions { display: flex; gap: 8px; margin-top: 6px; }
-.lyrics p.credit, .lyrics.synced p.credit, .lyrics.synced p.credit:hover { color: var(--faint); font-size: 12px; font-weight: 500; cursor: default; transform: none; text-shadow: none; margin-top: 24px; }
+.lyrics p.credit { color: var(--muted); font-size: 12px; font-weight: 500; margin-top: 24px; }
+.lyrics-area > .credit { color: var(--muted); }
 .credit .link { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
 .credit .link:hover { color: var(--text); }
 .lyrics.plain p { color: rgba(255,255,255,0.85); font-weight: 500; padding: 2px 4px; }
 .lyrics-note { color: var(--faint) !important; font-size: 12px; font-weight: 500 !important; margin-bottom: 8px; }
-.lyrics-pad { height: 35%; }
+.lyrics-pad { height: 70%; }
 .lyrics-empty .actions { justify-content: center; }
 /* Listening Rooms. */
 .room .faint, .room-song .faint, .room-member .faint { color: var(--faint); font-size: 12px; }
@@ -308,13 +332,42 @@ button.st-item:disabled { cursor: default; }
 .lyrics-skeleton span { height: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--raise) 0%, var(--raise-2) 50%, var(--raise) 100%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
-.full-lyrics { position: absolute; inset: 0; pointer-events: auto; background: #08080b; display: flex; flex-direction: column; animation: fade-in 260ms var(--ease); overflow: hidden; }
-.full-bg { position: absolute; inset: -80px; background: center / cover no-repeat; filter: blur(80px) saturate(1.5) brightness(0.4); transform: translateZ(0); }
-.full-top { position: relative; display: flex; align-items: center; gap: 6px; padding: 24px 32px 0; }
-.full-top .spacer { flex: 1; }
-.full-lyrics .lyrics { position: relative; max-height: none; padding: 0 12vw; }
-.full-lyrics .lyrics.big p { padding: 10px 6px; letter-spacing: -0.01em; }
-.full-lyrics .lyrics-empty { position: relative; }
+/* Full screen rises from the player bar, and sinks back into it. */
+.full-lyrics { position: absolute; inset: 0; pointer-events: auto; isolation: isolate; overflow: hidden; background: #08080b; display: flex; animation: rise 460ms var(--ease); }
+.full-lyrics.leaving { animation: sink 280ms cubic-bezier(0.5, 0, 0.9, 0.4) forwards; }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes sink { to { transform: translateY(100%); } }
+.full-side { flex: 0 0 41%; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding-inline: 6vw 3.5vw; }
+.full-cover { display: grid; place-items: center; width: min(100%, 56vh); aspect-ratio: 1; margin-inline: auto; border-radius: 14px; object-fit: cover; background: var(--raise); color: var(--faint); box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
+.full-song, .seek, .full-controls { width: min(100%, 56vh); margin-inline: auto; }
+.full-song { margin-top: 24px; }
+.full-title { font-size: clamp(18px, 1.9vw, 30px); font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.full-artist { margin-top: 2px; font-size: clamp(14px, 1.3vw, 20px); color: rgba(255,255,255,0.74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seek { margin-top: 16px; }
+.seek input { display: block; width: 100%; margin: 0; }
+.seek input::-webkit-slider-runnable-track { background: linear-gradient(90deg, #fff calc(var(--at) * 100%), rgba(255,255,255,0.28) 0); }
+.seek-times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: rgba(255,255,255,0.74); font-variant-numeric: tabular-nums; }
+.full-controls { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 6px; }
+.full-controls .icon-btn { width: 44px; height: 44px; color: #fff; }
+.full-controls .icon-btn.main { width: 58px; height: 58px; background: #fff; color: #101418; }
+.full-tools { position: absolute; top: 18px; inset-inline-end: 20px; z-index: 4; display: flex; gap: 4px; }
+.full-tools .icon-btn { width: 40px; height: 40px; color: rgba(255,255,255,0.8); }
+.full-lyrics .lyrics { padding-inline: 1.5vw 6vw; mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent); }
+.full-lyrics .lyrics.synced, .full-lyrics .lyrics.plain { padding-top: 18vh; }
+/* The mouse is still: only the song is left on screen. */
+.quiet { transition: opacity 400ms; }
+.idle { cursor: none; }
+.idle .quiet:not(:has(:focus-visible)) { opacity: 0; }
+/* Narrow windows: the cover and controls become a row above the lyrics. */
+@media (max-width: 860px) {
+  .full-lyrics { flex-direction: column; }
+  .full-side { flex: none; display: grid; grid-template-columns: 72px 1fr auto; align-items: center; column-gap: 16px; padding: 64px 32px 0; }
+  .full-cover { width: 72px; border-radius: 10px; }
+  .full-song, .seek, .full-controls { width: auto; margin-top: 0; margin-inline: 0; }
+  .seek { grid-column: 1 / -1; order: 1; margin-top: 12px; }
+  .full-lyrics .lyrics { padding-inline: 32px; }
+  .full-lyrics .lyrics.synced, .full-lyrics .lyrics.plain { padding-top: 48px; }
+}
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---------- Themes ---------- */

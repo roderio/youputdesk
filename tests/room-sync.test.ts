@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { join, newRoom, setMode } from '../src/shared/room/members'
 import { adStart, loaded, playNow, seek } from '../src/shared/room/playback'
 import { viewFor } from '../src/shared/room/protocol'
-import { pageStartBegins, startedOwn, syncStep, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
+import { GIVE_UP_MS, IN_STEP, lagStep, pageStartBegins, startedOwn, syncStep, type Lag, type SyncLocal, type SyncOpts } from '../src/shared/room/sync'
 import type { Result, Room } from '../src/shared/room/types'
 
 const T = 1_000_000
@@ -122,6 +122,75 @@ describe('syncStep', () => {
     expect(syncStep(local(60, { playing: false }), playing, T, opts())).toEqual({ do: 'play' })
     const paused = { ...playing, playback: { ...playing.playback, playing: false } }
     expect(syncStep(local(60), paused, T, opts())).toEqual({ do: 'pause' })
+  })
+})
+
+describe('a player that can\'t keep up', () => {
+  it('lets a player that is loading finish, since another jump throws away what it has loaded', () => {
+    const v = view(playingAt(60))
+    expect(syncStep(local(50, { buffering: true }), v, T, opts({ settling: true }))).toEqual({ do: 'none' })
+    expect(syncStep(local(50), v, T, opts())).toEqual({ do: 'seek', position: 60 })
+  })
+
+  it('stops jumping once it has given up, and still plays and pauses with the room', () => {
+    const v = view(playingAt(60))
+    expect(syncStep(local(50), v, T, opts({ behind: true }))).toEqual({ do: 'none' })
+    expect(syncStep(local(50, { playing: false }), v, T, opts({ behind: true }))).toEqual({ do: 'play' })
+    const paused = { ...v, playback: { ...v.playback, playing: false } }
+    expect(syncStep(local(50), paused, T, opts({ behind: true }))).toEqual({ do: 'pause' })
+  })
+
+  it('still changes song, and still says when the song is over, after giving up', () => {
+    const v = view(playingAt(60))
+    expect(syncStep(local(50, { videoId: 'otherxxxxxx' }), v, T, opts({ behind: true }))).toEqual({ do: 'load', videoId: VID })
+    expect(syncStep(local(150), v, T + 140_000, opts({ behind: true }))).toEqual({ do: 'report', message: 'ended' })
+  })
+})
+
+describe('lagStep', () => {
+  const v = view(playingAt(60))
+  /** Runs once a second for `seconds`, with the player at `at(room position)`. */
+  const run = (from: Lag, seconds: number, at: (room: number) => SyncLocal, start = 0): Lag => {
+    let lag = from
+    for (let i = start; i <= start + seconds; i++) lag = lagStep(lag, at(60 + i), v, T + i * 1000)
+    return lag
+  }
+  const S = GIVE_UP_MS / 1000
+
+  it('gives up after a while of loading without getting back in step', () => {
+    const loading = (room: number) => local(room - 1, { buffering: true })
+    expect(run(IN_STEP, S - 1, loading).behind).toBe(false)
+    expect(run(IN_STEP, S, loading).behind).toBe(true)
+  })
+
+  it('does not count a jump that lands right but is still loading as being back in step', () => {
+    // What a slow connection looks like: each jump puts the clock on the room's moment, with nothing to play there.
+    expect(run(IN_STEP, S, (room) => local(room, { buffering: true })).behind).toBe(true)
+  })
+
+  it('starts over when the player gets back in step before then', () => {
+    const late = run(IN_STEP, S - 1, (room) => local(room - 5))
+    const back = lagStep(late, local(60 + S), v, T + S * 1000)
+    expect(back).toEqual({ ...IN_STEP, key: back.key })
+  })
+
+  it('stays given up while the player plays on behind the room', () => {
+    const gone = run(IN_STEP, S, (room) => local(room - 5))
+    expect(run(gone, 30, (room) => local(room - 20), S).behind).toBe(true)
+  })
+
+  it('tries again when the room pauses, seeks or changes song', () => {
+    const gone = run(IN_STEP, S, (room) => local(room - 5))
+    const moved = viewFor(ok(seek(playingAt(60), 'h', 1, 90, T + 20_000)), 's')
+    expect(lagStep(gone, local(60), moved, T + 20_000).behind).toBe(false)
+  })
+
+  it('does not count time spent waiting: in an ad, held, or paused with the room', () => {
+    expect(run(IN_STEP, S * 2, () => local(0, { ad: true })).behind).toBe(false)
+    const held = view(started())
+    let lag = IN_STEP
+    for (let i = 0; i <= S * 2; i++) lag = lagStep(lag, local(0, { playing: false }), held, T)
+    expect(lag.behind).toBe(false)
   })
 })
 

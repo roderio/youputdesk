@@ -230,6 +230,18 @@ export function clickRating(kind: 'like' | 'dislike'): boolean {
   return !!button
 }
 
+/** The player's own clock for the song, in seconds, or null without a player. */
+export function songTime(): number | null {
+  try {
+    return inPage(() => {
+      const p = document.getElementById('movie_player') as (HTMLElement & { getCurrentTime?: () => unknown }) | null
+      return p && typeof p.getCurrentTime === 'function' ? Number(p.getCurrentTime()) : null
+    })
+  } catch {
+    return null
+  }
+}
+
 export const videoElement = (): HTMLVideoElement | null => document.querySelector<HTMLVideoElement>(SEL.video)
 
 /** Whether YouTube Music has a signed-in account, from its own config; null while that isn't known yet. */
