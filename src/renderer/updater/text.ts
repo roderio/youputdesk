@@ -14,7 +14,7 @@ export function applyText(lang: Lang): void {
 }
 
 /** The status line for a phase. */
-export const statusText = (lang: Lang, phase: 'checking' | 'downloading' | 'installing', version?: string): string =>
+export const statusText = (lang: Lang, phase: 'checking' | 'downloading' | 'installing' | 'opening', version?: string): string =>
   phaseText(messages(lang).updater, phase, version)
 
 /** The rotating line at `index` (wrapping round). */

@@ -756,6 +756,7 @@ export const en = {
     downloading: (version: string) => `Downloading YouputDesk${version ? ` ${version}` : ''}`,
     installing: (version: string) => `Installing YouputDesk${version ? ` ${version}` : ''}…`,
     backSoon: 'Back in a few seconds',
+    opening: 'Opening YouputDesk…',
     skip: 'Skip for now',
     megabytes: (n: string) => `${n} MB`,
     megabytesOf: (done: string, total: string) => `${done} / ${total} MB`,

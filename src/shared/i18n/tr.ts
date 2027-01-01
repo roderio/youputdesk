@@ -711,6 +711,7 @@ export const tr: Messages = {
     downloading: (version: string) => `YouputDesk${version ? ` ${version}` : ''} indiriliyor`,
     installing: (version: string) => `YouputDesk${version ? ` ${version}` : ''} kuruluyor…`,
     backSoon: 'Birkaç saniyede geri döner',
+    opening: 'YouputDesk açılıyor…',
     skip: 'Şimdilik atla',
     megabytes: (n: string) => `${n} MB`,
     megabytesOf: (done: string, total: string) => `${done} / ${total} MB`,

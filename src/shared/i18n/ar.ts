@@ -783,6 +783,7 @@ export const ar: Messages = {
     downloading: (version: string) => `جارٍ تنزيل YouputDesk${version ? ` ${version}` : ''}`,
     installing: (version: string) => `جارٍ تثبيت YouputDesk${version ? ` ${version}` : ''}…`,
     backSoon: 'سيعود خلال ثوانٍ',
+    opening: 'جارٍ فتح YouputDesk…',
     skip: 'التخطي هذه المرة',
     megabytes: (n: string) => `${n} MB`,
     megabytesOf: (done: string, total: string) => `${done} من ${total} MB`,

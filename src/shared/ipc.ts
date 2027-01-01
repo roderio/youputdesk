@@ -73,7 +73,7 @@ export interface MiniPrefs {
 
 /** Updater window state, pushed by main. */
 export interface UpdateStatus {
-  phase: 'checking' | 'downloading' | 'installing' | 'done'
+  phase: 'checking' | 'downloading' | 'installing' | 'opening' | 'done'
   version?: string
   /** 0–100 */
   percent?: number
