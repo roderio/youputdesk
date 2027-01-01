@@ -36,6 +36,74 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.0.0',
+    items: [
+      {
+        icon: 'queue',
+        title: {
+          en: 'Your queue in full screen',
+          tr: 'Tam ekranda sıranız',
+          ckb: 'ڕیزەکەت لە پڕ بە شاشەدا',
+          ar: 'قائمة انتظارك في ملء الشاشة',
+        },
+        text: {
+          en: 'Queue, Search and Room now open beside the lyrics, so you can pick what plays next without leaving full screen. Shuffle and repeat are there too.',
+          tr: 'Sıra, Ara ve Oda artık sözlerin yanında açılıyor; sırada ne çalacağını tam ekrandan çıkmadan seçebilirsiniz. Karıştırma ve tekrar da orada.',
+          ckb: 'ڕیز، گەڕان و ژوور ئێستا لە تەنیشت دەقەکە دەکرێنەوە، بۆیە دەتوانیت بەبێ دەرچوون لە پڕ بە شاشە گۆرانیی دواتر هەڵبژێریت. تێکەڵکردن و دووبارەکردنەوەش لەوێن.',
+          ar: 'تفتح الآن قائمة الانتظار والبحث والغرفة بجانب الكلمات، فتختار ما يُشغّل تاليًا دون الخروج من ملء الشاشة. والترتيب العشوائي والتكرار هناك أيضًا.',
+        },
+        panel: 'lyrics',
+      },
+      {
+        icon: 'search',
+        title: {
+          en: 'Search without leaving the song',
+          tr: 'Şarkıdan ayrılmadan arayın',
+          ckb: 'بگەڕێ بەبێ ئەوەی گۆرانییەکە بەجێبهێڵیت',
+          ar: 'ابحث دون مغادرة الأغنية',
+        },
+        text: {
+          en: 'Find songs, albums and playlists in full screen, then play them or add them to the queue. Your own playlists are there before you type.',
+          tr: 'Tam ekranda şarkı, albüm ve çalma listesi bulun; çalın ya da sıraya ekleyin. Yazmaya başlamadan önce kendi çalma listeleriniz görünür.',
+          ckb: 'لە پڕ بە شاشەدا گۆرانی، ئەلبووم و لیست بدۆزەوە، پاشان لێیان بدە یان زیادیان بکە بۆ ڕیزەکە. پێش نووسین لیستەکانی خۆت لەوێن.',
+          ar: 'اعثر على الأغاني والألبومات وقوائم التشغيل في ملء الشاشة، ثم شغّلها أو أضفها إلى قائمة الانتظار. وتظهر قوائم التشغيل الخاصة بك قبل أن تكتب.',
+        },
+        panel: 'lyrics',
+      },
+      {
+        icon: 'people',
+        title: {
+          en: 'The room’s last 5 songs',
+          tr: 'Odanın son 5 şarkısı',
+          ckb: 'دوایین 5 گۆرانیی ژوورەکە',
+          ar: 'آخر 5 أغانٍ في الغرفة',
+        },
+        text: {
+          en: 'Listening rooms remember the last 5 songs for everyone, even those who join late. Press + to add one again.',
+          tr: 'Dinleme odaları son 5 şarkıyı herkes için saklıyor, sonradan katılanlar için de. Birini yeniden eklemek için + düğmesine basın.',
+          ckb: 'ژوورەکانی گوێگرتن دوایین 5 گۆرانی بۆ هەمووان هەڵدەگرن، تەنانەت بۆ ئەوانەش کە درەنگ بەشدار دەبن. بۆ دووبارە زیادکردنی یەکێکیان + دابگرە.',
+          ar: 'تحتفظ غرف الاستماع بآخر 5 أغانٍ للجميع، حتى لمن ينضم متأخرًا. اضغط + لإضافة إحداها من جديد.',
+        },
+        panel: 'room',
+      },
+      {
+        icon: 'reset',
+        title: {
+          en: 'Smoother updates',
+          tr: 'Daha sorunsuz güncellemeler',
+          ckb: 'نوێکردنەوەی ئاسانتر',
+          ar: 'تحديثات أكثر سلاسة',
+        },
+        text: {
+          en: 'From the next update on, YouputDesk keeps its update window open until the new version is up, and big updates download faster. Changing songs quickly no longer jumps back to an earlier one.',
+          tr: 'Bir sonraki güncellemeden itibaren YouputDesk, yeni sürüm açılana kadar güncelleme penceresini açık tutuyor ve büyük güncellemeler daha hızlı iniyor. Hızlıca şarkı değiştirmek artık önceki bir şarkıya geri döndürmüyor.',
+          ckb: 'لە نوێکردنەوەی داهاتووەوە، YouputDesk پەنجەرەی نوێکردنەوەکە بە کراوەیی دەهێڵێتەوە تا وەشانە نوێیەکە دەکرێتەوە، و نوێکردنەوە گەورەکان خێراتر دادەبەزن. گۆڕینی خێرای گۆرانی چیتر ناتگەڕێنێتەوە بۆ گۆرانییەکی پێشتر.',
+          ar: 'بدءًا من التحديث القادم، يُبقي YouputDesk نافذة التحديث مفتوحة حتى يفتح الإصدار الجديد، وتُنزَّل التحديثات الكبيرة أسرع. ولم يعد تغيير الأغاني بسرعة يعيدك إلى أغنية سابقة.',
+        },
+      },
+    ],
+  },
+  {
     version: '0.9.0',
     items: [
       {
