@@ -13,6 +13,8 @@ export interface SyncLocal {
   position: number
   playing: boolean
   ad: boolean
+  /** It has nothing to play at its position yet: loading, or still getting to where it was sent. */
+  buffering?: boolean
 }
 
 export interface SyncOpts {
@@ -22,6 +24,10 @@ export interface SyncOpts {
   sittingOut: boolean
   /** The last song (`seq`) this player reported loaded and ended for, so each goes out once. */
   reported: { loaded: number; ended: number }
+  /** Still loading the moment the app last sent it to. Sending it on again would throw away what it has loaded. */
+  settling?: boolean
+  /** It couldn't keep up (lagStep): it plays on from where it is until something in the room changes. */
+  behind?: boolean
 }
 
 export type SyncAction =
@@ -63,9 +69,39 @@ export function syncStep(local: SyncLocal | null, view: RoomView, serverNow: num
   if (held) return drifted ? { do: 'seek', position: target } : NONE
 
   if (clockOver || (!drifted && local.position >= end && opts.reported.ended !== pb.seq)) return { do: 'report', message: 'ended' }
-  if (drifted) return { do: 'seek', position: target }
+  if (drifted && !opts.behind) return opts.settling ? NONE : { do: 'seek', position: target }
   if (pb.playing !== local.playing) return { do: pb.playing ? 'play' : 'pause' }
   return NONE
+}
+
+/** How long a player may be out of step, or stuck loading, before the app stops moving it and says so. */
+export const GIVE_UP_MS = 8_000
+
+export interface Lag {
+  /** What the room was doing (playbackKey). Anything new there gives the player a fresh try. */
+  key: string
+  /** When it was last seen falling out of step, relay time; null while it's in step. */
+  since: number | null
+  behind: boolean
+}
+export const IN_STEP: Lag = { key: '', since: null, behind: false }
+
+/** Changes whenever the room plays, pauses, seeks, waits, stops waiting or moves on. */
+export const playbackKey = ({ seq, at, position, playing, held }: RoomView['playback']): string => [seq, at, position, playing, held].join('|')
+
+/**
+ * Notices a player that can't keep up, usually on a slow connection. Landing on the room's moment isn't enough to be
+ * in step: it has to be playing there.
+ */
+export function lagStep(lag: Lag, local: SyncLocal | null, view: RoomView, serverNow: number): Lag {
+  const pb = view.playback
+  const key = playbackKey(pb)
+  const now = lag.key === key ? lag : { ...IN_STEP, key }
+  // Nothing to keep up with: the room is waiting or paused, or this player is in an ad or still getting the song.
+  if (!pb.playing || pb.held || !local || local.ad || local.videoId !== pb.item?.videoId) return now.since === null ? now : { ...now, since: null }
+  if (!local.buffering && local.playing && Math.abs(local.position - positionAt(pb, serverNow)) <= DRIFT_S) return { ...IN_STEP, key }
+  const since = now.since ?? serverNow
+  return { key, since, behind: now.behind || serverNow - since >= GIVE_UP_MS }
 }
 
 /** How long after a click on a song in the page a change of song counts as that click's. */
