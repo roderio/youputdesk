@@ -36,6 +36,59 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.9.0',
+    items: [
+      {
+        icon: 'lyrics',
+        title: {
+          en: 'A new look for lyrics',
+          tr: 'Sözlere yeni bir görünüm',
+          ckb: 'ڕووی نوێی دەقی گۆرانی',
+          ar: 'مظهر جديد للكلمات',
+        },
+        text: {
+          en: 'Words fill as they’re sung, the current line stands out, and the background takes its colours from the album cover. Full screen now shows the cover, a seek bar and the controls beside the lyrics.',
+          tr: 'Kelimeler söylendikçe doluyor, çalan satır öne çıkıyor ve arka plan renklerini albüm kapağından alıyor. Tam ekranda artık sözlerin yanında kapak, ilerleme çubuğu ve oynatma düğmeleri var.',
+          ckb: 'وشەکان لەگەڵ وتنیاندا پڕ دەبنەوە، دێڕی ئێستا دیارترە، و پاشبنەما ڕەنگەکانی لە بەرگی ئەلبومەکە وەردەگرێت. لە پڕ بە شاشەدا ئێستا بەرگەکە، هێڵی شوێنی گۆرانی و دوگمەکانی لێدان لە تەنیشت دەقەکەن.',
+          ar: 'تمتلئ الكلمات مع غنائها، ويبرز السطر الحالي، وتأخذ الخلفية ألوانها من غلاف الألبوم. وفي ملء الشاشة يظهر الآن الغلاف وشريط التقديم وأزرار التشغيل بجانب الكلمات.',
+        },
+        panel: 'lyrics',
+      },
+      {
+        icon: 'reset',
+        title: {
+          en: 'Lyrics don’t stay stuck',
+          tr: 'Sözler artık takılı kalmıyor',
+          ckb: 'دەقی گۆرانی چیتر گیر نابێت',
+          ar: 'الكلمات لا تعلق بعد الآن',
+        },
+        text: {
+          en: 'Scroll ahead as far as you like: the lyrics go back to the current line on their own, or when you press “Back to current line”. A new Reload button looks the lyrics up again.',
+          tr: 'İstediğiniz kadar ileri kaydırın: sözler kendiliğinden ya da “Çalan satıra dön” düğmesine basınca çalan satıra döner. Yeni “Sözleri yeniden yükle” düğmesi sözleri yeniden arar.',
+          ckb: 'چەندت دەوێت بۆ پێشەوە بڕۆ: دەقەکە خۆی دەگەڕێتەوە بۆ دێڕی ئێستا، یان بە دوگمەی «گەڕانەوە بۆ دێڕی ئێستا». دوگمەی نوێی «دەقی گۆرانی دووبارە باربکەوە» دووبارە بەدوای دەقەکەدا دەگەڕێت.',
+          ar: 'مرّر كما تشاء: تعود الكلمات إلى السطر الحالي تلقائيًا، أو بزر «العودة إلى السطر الحالي». ويبحث الزر الجديد «إعادة تحميل الكلمات» عن الكلمات من جديد.',
+        },
+        panel: 'lyrics',
+      },
+      {
+        icon: 'people',
+        title: {
+          en: 'Catch up with the room',
+          tr: 'Odaya yetişin',
+          ckb: 'بگەڕێوە لای ژوورەکە',
+          ar: 'الحق بالغرفة',
+        },
+        text: {
+          en: 'If your connection can’t keep up in a listening room, YouputDesk now tells you, and Catch up takes you back to where everyone is.',
+          tr: 'Bir dinleme odasında bağlantınız geride kalırsa YouputDesk artık bunu söylüyor; “Odaya dön” sizi herkesin olduğu yere götürüyor.',
+          ckb: 'ئەگەر لە ژوورێکی گوێگرتندا هێڵەکەت دوا بکەوێت، YouputDesk ئێستا پێت دەڵێت، و «پێگەیشتنەوە» دەتباتەوە ئەو شوێنەی هەمووانی لێن.',
+          ar: 'إذا تأخر اتصالك في إحدى غرف الاستماع، يخبرك YouputDesk الآن بذلك، وزر «اللحاق» يعيدك إلى حيث وصل الجميع.',
+        },
+        panel: 'room',
+      },
+    ],
+  },
+  {
     version: '0.8.0',
     items: [
       {
