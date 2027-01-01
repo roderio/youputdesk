@@ -293,6 +293,9 @@ button.st-item:disabled { cursor: default; }
 .lyrics-pad { height: 70%; }
 .lyrics-empty .actions { justify-content: center; }
 /* Listening Rooms. */
+/* The songs the room played last, above the one that's playing. */
+.recent-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 600; text-align: start; color: var(--muted); }
+.recent-head:hover { background: var(--raise); color: var(--text); }
 .room .faint, .room-song .faint, .room-member .faint { color: var(--faint); font-size: 12px; }
 .room-intro { color: var(--muted); line-height: 1.45; margin: 0 2px 8px; }
 .room .row .text { max-width: 180px; }
@@ -337,7 +340,9 @@ button.st-item:disabled { cursor: default; }
 .full-lyrics.leaving { animation: sink 280ms cubic-bezier(0.5, 0, 0.9, 0.4) forwards; }
 @keyframes rise { from { transform: translateY(100%); } }
 @keyframes sink { to { transform: translateY(100%); } }
-.full-side { flex: 0 0 41%; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding-inline: 6vw 3.5vw; }
+.full-lyrics { --full-size: clamp(28px, 3.3vw, 64px); }
+.full-lyrics.with-panel { --full-size: clamp(24px, 2.5vw, 52px); }
+.full-side { flex: 0 0 36%; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding-inline: 6vw 3.5vw; }
 .full-cover { display: grid; place-items: center; width: min(100%, 56vh); aspect-ratio: 1; margin-inline: auto; border-radius: 14px; object-fit: cover; background: var(--raise); color: var(--faint); box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
 .full-song, .seek, .full-controls { width: min(100%, 56vh); margin-inline: auto; }
 .full-song { margin-top: 24px; }
@@ -347,17 +352,69 @@ button.st-item:disabled { cursor: default; }
 .seek input { display: block; width: 100%; margin: 0; }
 .seek input::-webkit-slider-runnable-track { background: linear-gradient(90deg, #fff calc(var(--at) * 100%), rgba(255,255,255,0.28) 0); }
 .seek-times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: rgba(255,255,255,0.74); font-variant-numeric: tabular-nums; }
-.full-controls { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 6px; }
+.full-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .full-controls .icon-btn { width: 44px; height: 44px; color: #fff; }
 .full-controls .icon-btn.main { width: 58px; height: 58px; background: #fff; color: #101418; }
+.full-controls .icon-btn.active { color: var(--accent); }
+/* These stay left to right in every language, so their arrows do too. */
+:host([dir=rtl]) .full-controls .flip { transform: none; }
 .full-tools { position: absolute; top: 18px; inset-inline-end: 20px; z-index: 4; display: flex; gap: 4px; }
 .full-tools .icon-btn { width: 40px; height: 40px; color: rgba(255,255,255,0.8); }
+.full-tools .icon-btn.open { background: rgba(255,255,255,0.18); color: #fff; }
 .full-lyrics .lyrics { padding-inline: 1.5vw 6vw; mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent); }
 .full-lyrics .lyrics.synced, .full-lyrics .lyrics.plain { padding-top: 18vh; }
 /* The mouse is still: only the song is left on screen. */
 .quiet { transition: opacity 400ms; }
 .idle { cursor: none; }
 .idle .quiet:not(:has(:focus-visible)) { opacity: 0; }
+/* The queue, search or the room beside the lyrics. The lyrics take their new width at once; only the panel moves. */
+.full-panel { flex: none; width: clamp(340px, 29vw, 440px); min-height: 0; margin-block: 70px 20px; margin-inline-end: 20px; padding: 14px; display: flex; flex-direction: column; border-radius: 18px; background: rgba(12,13,17,0.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); --slide: 28px; animation: panel-side 320ms var(--ease); }
+:host([dir=rtl]) .full-panel { --slide: -28px; }
+@keyframes panel-side { from { opacity: 0; transform: translateX(var(--slide)); } }
+.with-panel .lyrics { padding-inline-end: 24px; }
+.full-panel h2 { margin: 2px 6px 12px; font-size: 19px; font-weight: 700; }
+.full-panel-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 3px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.3) transparent; }
+.full-panel-body > h3 { margin: 14px 6px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.full-panel-body > h3:first-child { margin-top: 0; }
+.full-panel-body > .hint { margin: 4px 6px 8px; }
+.full-panel .panel-body { padding: 0; animation: none; }
+.full-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 6px 12px; }
+.full-panel .btn.primary { background: #fff; color: #101418; }
+.full-panel .room-check { margin: 0 0 8px; border: 0; padding: 4px 6px; }
+.full-panel .room-song { padding: 6px; margin: 0; background: none; border-radius: 10px; }
+.full-panel .room-song:hover { background: rgba(255,255,255,0.08); }
+.full-panel .room-song.now { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.full-panel .room-song .faint, .list-head .faint { color: var(--muted); font-size: 13px; }
+.full-panel .room-song .icon-btn { flex: none; color: #fff; }
+/* Who added the song that's playing stays readable behind a long artist, as in the rows around it. */
+.full-panel .room-song.now .song-text > .faint { white-space: normal; }
+/* A row's buttons are named by plain tooltips: these would be cut off at the edge of the list. */
+.full-panel-body [data-tip]::after { content: none; }
+.song-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: start; border-radius: 8px; }
+.song-main .song-text, .list-head .song-text { flex: 1; min-width: 0; }
+.song-main .song-text > span, .list-head .song-text > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.art { flex: none; width: 42px; height: 42px; border-radius: 7px; overflow: hidden; background: var(--raise-2); }
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.room-song .length { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.room-song.old .art { opacity: 0.6; }
+.list-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.list-head .song-title { font-size: 15px; font-weight: 600; }
+.list-head .icon-btn { flex: none; color: #fff; }
+.which { display: flex; gap: 3px; margin-bottom: 12px; padding: 3px; border-radius: 11px; background: rgba(255,255,255,0.1); }
+.which button { flex: 1; padding: 8px 6px; border-radius: 8px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.78); }
+.which button:hover { color: #fff; }
+.which button[aria-pressed=true] { background: #fff; color: #101418; }
+.search-box { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,0.12); cursor: text; }
+.search-box:focus-within { outline: 2px solid var(--accent); }
+.search-box input { flex: 1; min-width: 0; padding: 11px 0; border: 0; outline: none; background: none; color: #fff; font: inherit; font-size: 15px; }
+.search-box input::placeholder { color: rgba(255,255,255,0.66); }
+:host(.hc) .full-panel { background: #000; border: 2px solid rgba(255,255,255,0.8); }
+:host(.hc) .which button[aria-pressed=false] { color: #fff; }
+/* No room for three: the panel takes the lyrics' place. */
+@media (max-width: 1080px) {
+  .with-panel > .lyrics-area { display: none; }
+  .full-panel { flex: 1; width: auto; min-width: 0; }
+}
 /* Narrow windows: the cover and controls become a row above the lyrics. */
 @media (max-width: 860px) {
   .full-lyrics { flex-direction: column; }
@@ -367,6 +424,7 @@ button.st-item:disabled { cursor: default; }
   .seek { grid-column: 1 / -1; order: 1; margin-top: 12px; }
   .full-lyrics .lyrics { padding-inline: 32px; }
   .full-lyrics .lyrics.synced, .full-lyrics .lyrics.plain { padding-top: 48px; }
+  .full-panel { margin: 16px 24px 20px; }
 }
 @keyframes fade-in { from { opacity: 0; } }
 

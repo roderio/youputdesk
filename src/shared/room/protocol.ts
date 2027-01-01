@@ -32,9 +32,13 @@ export type ClientMessage =
 
 /**
  * The room as one member sees it: never who was kicked, and join requests only for those who can accept them. The
- * played list can be 200 songs long, so only its count goes out.
+ * played list can be 200 songs long, so only its count goes out. An older relay doesn't send `recent`.
  */
-export type RoomView = Omit<Room, 'banned' | 'requests' | 'played'> & { requests: Room['requests'] | null; playedCount: number }
+export type RoomView = Omit<Room, 'banned' | 'requests' | 'played' | 'recent'> & {
+  requests: Room['requests'] | null
+  playedCount: number
+  recent?: Room['recent']
+}
 
 export type ServerMessage =
   | { t: 'welcome'; you: string; view: RoomView; serverNow: number }

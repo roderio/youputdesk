@@ -5,7 +5,7 @@
 import { contextBridge } from 'electron'
 import type { PlayerState } from '../shared/ipc'
 import type { NewItem } from '../shared/room/types'
-import { parseUpNext, type UpNextRow } from '../shared/room/ytm'
+import { parseQueue, parseUpNext, type QueuedSong, type QueueRow } from '../shared/room/ytm'
 import { SEL } from '../shared/selectors'
 import { CLICK_BOUNDARY, CLICK_CONTROLS, CLICK_MARK, CLICK_MENUS, CLICK_ROWS, clickTargetInPage } from './room-click'
 
@@ -288,12 +288,17 @@ export function playerVideo(): { videoId: string; playability: string | null } |
 
 /** How long YouTube Music gets to switch songs in place before the page is sent to the song instead. */
 const NAVIGATE_WAIT_MS = 3000
+let navigateTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
  * Play `videoId`: navigate YouTube Music to it in place, the way clicking a song does, or load its watch page if
  * that hasn't taken within 3 s. Returns false if YouTube Music's app element isn't there to navigate.
+ *
+ * Only the newest song is waited for, and only while the player still has the song from before: when songs are picked
+ * quickly, loading the page for an earlier one would undo the later one (and close full screen).
  */
 export function loadVideo(videoId: string): boolean {
+  const before = playerVideo()?.videoId
   let sent = false
   try {
     sent = inPage((id: string) => {
@@ -305,8 +310,10 @@ export function loadVideo(videoId: string): boolean {
   } catch {
     sent = false
   }
-  setTimeout(() => {
-    if (playerVideo()?.videoId !== videoId) location.assign(`/watch?v=${encodeURIComponent(videoId)}`)
+  clearTimeout(navigateTimer)
+  navigateTimer = setTimeout(() => {
+    const now = playerVideo()?.videoId
+    if (now !== videoId && (!now || now === before)) location.assign(`/watch?v=${encodeURIComponent(videoId)}`)
   }, sent ? NAVIGATE_WAIT_MS : 0)
   return sent
 }
@@ -373,39 +380,145 @@ export function closeMenu(index: number): void {
 }
 
 /**
- * Up next as YouTube Music has it, read off its queue items' data (main world only). The Automix section's items are
+ * The queue as YouTube Music has it, read off its items' data (main world only). The Automix section's items are
  * YouTube Music's picks; a song with a video counterpart shows twice, so the counterpart is left out.
  */
-export function readUpNext(): { mine: NewItem[]; picks: NewItem[] } {
-  let rows: UpNextRow[] | null = null
-  try {
-    rows = inPage((item: string, counterpart: string, automix: string) => {
-      const text = (t: unknown): string[] => {
-        const runs = (t as { runs?: { text?: unknown }[] } | undefined)?.runs
-        if (Array.isArray(runs)) return runs.map((r) => (typeof r?.text === 'string' ? r.text : ''))
-        const simple = (t as { simpleText?: unknown } | undefined)?.simpleText
-        return typeof simple === 'string' ? [simple] : []
-      }
-      const out: UpNextRow[] = []
-      for (const el of document.querySelectorAll(item)) {
-        if (el.closest(counterpart)) continue
-        const d = (el as unknown as { data?: Record<string, unknown> }).data
-        if (!d || typeof d.videoId !== 'string') continue
-        out.push({
-          videoId: d.videoId,
-          title: text(d.title).join(''),
-          byline: text(d.shortBylineText ?? d.longBylineText),
-          length: text(d.lengthText).join(''),
-          selected: d.selected === true || el.hasAttribute('selected'),
-          automix: !!el.closest(automix),
-        })
-      }
-      return out
-    }, SEL.queueItem, SEL.queueCounterpart, SEL.queueAutomix)
-  } catch {
-    rows = null
+function queueRowsInPage(item: string, counterpart: string, automix: string): QueueRow[] {
+  const text = (t: unknown): string[] => {
+    const runs = (t as { runs?: { text?: unknown }[] } | undefined)?.runs
+    if (Array.isArray(runs)) return runs.map((r) => (typeof r?.text === 'string' ? r.text : ''))
+    const simple = (t as { simpleText?: unknown } | undefined)?.simpleText
+    return typeof simple === 'string' ? [simple] : []
   }
-  return parseUpNext(Array.isArray(rows) ? rows : [])
+  /** The row's number is in its own menu, in "Remove from queue". */
+  const itemId = (menu: unknown): string => {
+    const items = (menu as { menuRenderer?: { items?: Record<string, any>[] } } | undefined)?.menuRenderer?.items
+    if (!Array.isArray(items)) return ''
+    for (const i of items) {
+      const id = i?.menuServiceItemRenderer?.serviceEndpoint?.removeFromQueueEndpoint?.itemId
+      if (typeof id === 'string') return id
+    }
+    return ''
+  }
+  const out: QueueRow[] = []
+  for (const el of document.querySelectorAll(item)) {
+    if (el.closest(counterpart)) continue
+    const d = (el as unknown as { data?: Record<string, unknown> }).data
+    if (!d || typeof d.videoId !== 'string') continue
+    out.push({
+      videoId: d.videoId,
+      title: text(d.title).join(''),
+      byline: text(d.shortBylineText ?? d.longBylineText),
+      length: text(d.lengthText).join(''),
+      selected: d.selected === true || el.hasAttribute('selected'),
+      automix: !!el.closest(automix),
+      itemId: itemId(d.menu),
+    })
+  }
+  return out
+}
+
+function queueRows(): QueueRow[] {
+  try {
+    const rows = inPage(queueRowsInPage, SEL.queueItem, SEL.queueCounterpart, SEL.queueAutomix)
+    return Array.isArray(rows) ? rows : []
+  } catch {
+    return []
+  }
+}
+
+/** Up next as songs for the room: the person's own, then YouTube Music's picks. */
+export const readUpNext = (): { mine: NewItem[]; picks: NewItem[] } => parseUpNext(queueRows())
+/** The queue for showing. */
+export const readQueue = (): ReturnType<typeof parseQueue> => parseQueue(queueRows())
+
+/** A change to the queue comes as a burst of them (rows added, one marked as playing); this long after the last is one. */
+const QUEUE_SETTLE_MS = 120
+
+/** Calls back after the queue on the page changes. Returns a function that stops it. */
+export function watchQueue(changed: () => void): () => void {
+  const queue = document.querySelector(SEL.queue)
+  if (!queue) return () => {}
+  let timer = 0
+  const seen = new MutationObserver(() => {
+    clearTimeout(timer)
+    timer = window.setTimeout(changed, QUEUE_SETTLE_MS)
+  })
+  seen.observe(queue, { childList: true, subtree: true, attributes: true, attributeFilter: ['selected'] })
+  return () => {
+    clearTimeout(timer)
+    seen.disconnect()
+  }
+}
+
+/** Jump to a song in the queue, the way clicking it there does. False when the row isn't that song any more. */
+export function playQueued(s: Pick<QueuedSong, 'at' | 'videoId'>): boolean {
+  try {
+    return inPage((item: string, counterpart: string, play: string, at: number, videoId: string) => {
+      const rows = [...document.querySelectorAll(item)].filter((el) => {
+        const id = (el as unknown as { data?: { videoId?: unknown } }).data?.videoId
+        return !el.closest(counterpart) && typeof id === 'string'
+      })
+      const row = rows[at] as (Element & { data?: { videoId?: unknown } }) | undefined
+      const button = row?.data?.videoId === videoId ? row.querySelector<HTMLElement>(play) : null
+      button?.click()
+      return !!button
+    }, SEL.queueItem, SEL.queueCounterpart, SEL.queueItemPlay, s.at, s.videoId)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Take a song out of the queue with the queue's own method, which also tells YouTube's copy of it. False when YouTube
+ * Music has moved it.
+ */
+export function removeQueued(itemId: string): boolean {
+  try {
+    return inPage((selector: string, id: string) => {
+      const queue = (document.querySelector(selector) as { queue?: { removeItem?: (id: string) => void } } | null)?.queue
+      if (typeof queue?.removeItem !== 'function') return false
+      queue.removeItem(id)
+      return true
+    }, SEL.queue, itemId)
+  } catch {
+    return false
+  }
+}
+
+/** What YouTube wants back when asked for songs to add to this queue; null while nothing is queued. */
+export function queueParams(): string | null {
+  try {
+    return inPage((selector: string) => {
+      const queue = (document.querySelector(selector) as { queue?: any } | null)?.queue
+      const s = queue?.store?.store?.getState?.()?.queue
+      return s?.items?.length > 0 ? String(s.queueContextParams ?? '') : null
+    }, SEL.queue)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Put songs at the end of the queue (before YouTube Music's picks), as its "Add to queue" does. `items`: the entries
+ * YouTube sent for them, as JSON, because the page's store must own the objects it keeps.
+ */
+export function appendToQueue(items: string): boolean {
+  try {
+    return inPage((selector: string, json: string) => {
+      const store = (document.querySelector(selector) as { queue?: any } | null)?.queue?.store?.store
+      const s = store?.getState?.()?.queue
+      if (!Array.isArray(s?.items)) return false
+      const before = s.items.length
+      store.dispatch({
+        type: 'ADD_ITEMS',
+        payload: { nextQueueItemId: s.nextQueueItemId, index: before, items: JSON.parse(json), shuffleEnabled: false, shouldAssignIds: true },
+      })
+      return store.getState().queue.items.length > before
+    }, SEL.queue, items)
+  } catch {
+    return false
+  }
 }
 
 /** A song or playlist the person tried to start: from a click (IDs only) or from the player (`item`, already known). */
@@ -432,13 +545,21 @@ export function playTarget(t: SongTarget): void {
     loadVideo(t.videoId)
     return
   }
-  if (!t.playlistId) return
+  if (t.playlistId) playList(t.playlistId)
+}
+
+/** YouTube Music's own "Shuffle play" on a playlist's page. */
+const SHUFFLE_PARAMS = 'wAEB8gECGAE%3D'
+
+/** Play a playlist or album: from the top, from one of its songs (`videoId`), or shuffled. */
+export function playList(playlistId: string, from: { videoId?: string; shuffle?: boolean } = {}): void {
+  const endpoint = from.videoId
+    ? { watchEndpoint: { videoId: from.videoId, playlistId } }
+    : { watchPlaylistEndpoint: { playlistId, ...(from.shuffle ? { params: SHUFFLE_PARAMS } : {}) } }
   try {
-    inPage((id: string) => {
-      document.querySelector('ytmusic-app')?.dispatchEvent(
-        new CustomEvent('yt-navigate', { detail: { endpoint: { watchPlaylistEndpoint: { playlistId: id } } }, bubbles: true, composed: true }),
-      )
-    }, t.playlistId)
+    inPage((e: Record<string, unknown>) => {
+      document.querySelector('ytmusic-app')?.dispatchEvent(new CustomEvent('yt-navigate', { detail: { endpoint: e }, bubbles: true, composed: true }))
+    }, endpoint)
   } catch {
     // YouTube Music's app isn't there to navigate; nothing plays.
   }

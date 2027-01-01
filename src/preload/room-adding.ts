@@ -4,12 +4,13 @@
  * While in a room, it also puts the room's item in YouTube Music's menus (room-menu.ts).
  */
 import { pickBatch, type Progress, type UpNext } from '../shared/room/adding'
+import { playChoice } from '../shared/room/gate'
 import { MAX_ADD, type NewItem } from '../shared/room/types'
 import { parsePlaylistPage, parseSong } from '../shared/room/ytm'
 import { SEL } from '../shared/selectors'
 import { closeMenu, readMenuTarget, type SongTarget } from './page'
-import { getNote, inRoom, sendAdd, sendRoom, setNote } from './room'
-import { clearSongClick } from './room-controls'
+import { getNote, inRoom, openSongPrompt, sendAdd, sendRoom, setAway, setNote } from './room'
+import { clearSongClick, gateCtx } from './room-controls'
 import { watchMenus, type MenuHooks } from './room-menu'
 import { currentMessages, getState, subscribe, toast } from './store'
 import { fetchPlaylistPage, fetchSong } from './ytm-api'
@@ -106,6 +107,23 @@ export async function playForEveryone(t: SongTarget): Promise<void> {
   else if (!item && t.playlistId) item = parsePlaylistPage(await fetchPlaylistPage(t.playlistId, null))?.items.find((i) => i.duration > 0) ?? null
   if (!item) return toast(t.videoId || t.item ? msg().songFailed : msg().listFailed, 'warning')
   if (inRoom()) sendRoom({ t: 'playNow', item })
+}
+
+/** Play something picked in search or a playlist, by the room's rules; `local` plays it in this player. */
+export function playPicked(t: SongTarget, local: () => void): void {
+  switch (playChoice(gateCtx())) {
+    case 'local':
+      return local()
+    case 'own':
+      setAway('own')
+      return local()
+    case 'everyone':
+      return void playForEveryone(t)
+    case 'ask':
+      return openSongPrompt(t)
+    case 'add':
+      return addTarget(t)
+  }
 }
 
 /** Our page's index for a menu renderer, so the main world finds the same one. */

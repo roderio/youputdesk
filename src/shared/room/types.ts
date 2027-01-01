@@ -90,6 +90,8 @@ export interface Room {
   repeat: 'off' | 'queue' | 'one'
   /** Songs that have played, oldest first; they feed the queue when repeat is 'queue'. */
   played: QueueItem[]
+  /** The last MAX_RECENT songs the room heard, oldest first, for everyone to see. `played` can't do this: Repeat queue empties it. */
+  recent: QueueItem[]
   /** Whether skipping and continuing without someone need votes from members who can't just do it. */
   voting: boolean
   /** Member IDs who voted to skip the current song, and, per member being waited on, who voted to go on without them. */
@@ -122,6 +124,8 @@ export const MAX_ADD = 50
 export const MAX_QUEUE = 200
 /** Most songs kept in `played`. */
 export const MAX_PLAYED = 200
+/** Most songs kept in `recent`. */
+export const MAX_RECENT = 5
 /** Votes needed to skip, or to go on without someone, when fewer people are in the room than this: all of them. */
 export const MIN_VOTES = 2
 /** A member whose connection dropped stays this long, ms. */

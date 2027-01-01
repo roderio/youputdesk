@@ -8,7 +8,7 @@ import { mountOverlay, shadowRoots } from '../src/preload/overlay/mount'
 import { initState, setState, type UiState } from '../src/preload/store'
 
 const initial = (language: UiState['language']): UiState => ({
-  settings: DEFAULT_SETTINGS, player: null, ad: { active: false, skippable: false }, panel: null, fullLyrics: false,
+  settings: DEFAULT_SETTINGS, player: null, ad: { active: false, skippable: false }, panel: null, fullLyrics: false, fullPanel: null,
   cheatSheet: false, welcome: false, whatsNew: false, toasts: [], failedShortcuts: [], discord: { enabled: false, connected: false },
   palette: null, draftTheme: null, recording: false, version: '1.2.3', room: {} as UiState['room'], signedIn: null, language,
 })

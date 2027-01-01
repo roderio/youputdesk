@@ -509,6 +509,7 @@ export const en = {
       moveUp: 'Move up',
       moveDown: 'Move down',
       remove: (title: string) => `Remove ${title}`,
+      add: (title: string) => `Add ${title} to the room's queue`,
     },
     controls: {
       shuffle: 'Shuffle',
@@ -542,6 +543,8 @@ export const en = {
       turnOn: 'Turn on',
       nowPlaying: 'Now playing',
       nothingYet: 'Nothing yet. Add a song to start the room.',
+      /** The closed line above the song that's playing: the songs the room played before it. */
+      last: (n: number) => (n === 1 ? 'Last song' : `Last ${n} songs`),
       upNext: (n: number, max: number) => `Up next · ${n} of ${max}`,
       queueIsEmpty: 'The queue is empty.',
     },
@@ -737,6 +740,47 @@ export const en = {
     next: 'Next',
     pause: 'Pause',
     repeat: { off: 'Repeat: off', one: 'Repeat: one', all: 'Repeat: all' },
+  },
+
+  /** Full screen: the panel its Queue, Search and Room buttons open. The Room tab's own text is under `room`. */
+  full: {
+    queue: {
+      title: 'Queue',
+      /** Names the switch between the two queues for screen readers. */
+      which: 'Which queue to show',
+      rooms: "Room's queue",
+      yours: 'Your queue',
+      upNext: (n: number) => `Up next · ${n} ${n === 1 ? 'song' : 'songs'}`,
+      empty: 'Nothing is queued. Play a song to start your queue.',
+      nothingAfter: 'Nothing comes after this song.',
+      saved: (n: number) => `Saved when you joined · ${n} ${n === 1 ? 'song' : 'songs'}`,
+      addAll: 'Add all to the room',
+      gone: "That song isn't in your queue any more.",
+    },
+    search: {
+      title: 'Search',
+      label: 'Search YouTube Music',
+      placeholder: 'Songs, artists, albums',
+      yourPlaylists: 'Your playlists',
+      signIn: 'Sign in to see your playlists here.',
+      noPlaylists: 'You have no playlists yet.',
+      songs: 'Songs',
+      lists: 'Albums and playlists',
+      more: 'Show more',
+      none: (query: string) => `Nothing found for “${query}”`,
+      failed: "Couldn't get this from YouTube Music.",
+      loading: 'Loading…',
+      back: 'Back',
+      open: (title: string) => `Open ${title}`,
+      play: 'Play',
+      shuffle: 'Shuffle',
+      addToRoom: 'Add to room',
+      playSong: (title: string) => `Play ${title}`,
+      playForEveryone: (title: string) => `Play ${title} for everyone`,
+      add: (title: string) => `Add ${title} to your queue`,
+      added: (title: string) => `Added ${title} to your queue.`,
+      addFailed: "Couldn't add that song to your queue.",
+    },
   },
 
   /** The offline screen over the main window. */

@@ -69,3 +69,19 @@ export function fetchPlaylistPage(playlistId: string, continuation: string | nul
 export function fetchSong(videoId: string): Promise<unknown> {
   return innertube('player', { videoId })
 }
+
+/** YouTube Music's own "Songs" filter for a search. */
+const SONGS_ONLY = 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D'
+
+/** A search: everything YouTube Music finds, or songs alone (more of them, and with their lengths). */
+export function fetchSearch(query: string, songsOnly: boolean): Promise<unknown> {
+  return innertube('search', songsOnly ? { query, params: SONGS_ONLY } : { query })
+}
+
+/** The signed-in person's playlists. */
+export const fetchOwnPlaylists = (): Promise<unknown> => innertube('browse', { browseId: 'FEmusic_liked_playlists' })
+
+/** A song as an entry for the end of the queue; `params` comes from the queue itself (page.ts, queueParams). */
+export function fetchQueueEntry(videoId: string, params: string): Promise<unknown> {
+  return innertube('music/get_queue', { queueContextParams: params, queueInsertPosition: 'INSERT_AT_END', videoIds: [videoId] })
+}

@@ -197,10 +197,10 @@ describe('skip and upgrading', () => {
   })
   it('upgradeRoom fills the new fields of an old room', () => {
     const old = JSON.parse(JSON.stringify(withMembers(['m'])))
-    delete old.repeat; delete old.played; delete old.voting; delete old.votes
+    delete old.repeat; delete old.played; delete old.recent; delete old.voting; delete old.votes
     for (const m of old.members) delete m.solo
     const up = upgradeRoom(old)
-    expect([up.repeat, up.played, up.voting, up.votes]).toEqual(['off', [], true, { skip: [], continue: {} }])
+    expect([up.repeat, up.played, up.recent, up.voting, up.votes]).toEqual(['off', [], [], true, { skip: [], continue: {} }])
     expect(up.members.every((m) => m.solo === false)).toBe(true)
   })
 })

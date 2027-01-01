@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gate, type GateCtx } from '../src/shared/room/gate'
+import { gate, playChoice, type GateCtx } from '../src/shared/room/gate'
 
 /** In a room, song (seq 4, 200 s long) playing at 60 s. */
 const ctx = (o: Partial<GateCtx> = {}): GateCtx => ({
@@ -91,5 +91,27 @@ describe('gate', () => {
     // Paused on your own: Play catches you up; the rest is still yours.
     expect(gate('playPause', 0, ctx({ away: 'paused', canControl: false }))).toEqual({ do: 'backToRoom' })
     for (const cmd of all.slice(1)) expect(gate(cmd, 10, ctx({ away: 'paused', canControl: false }))).toEqual({ do: 'local' })
+  })
+})
+
+describe('playChoice: playing a song from search or a playlist in full screen', () => {
+  const room = { inRoom: true, away: null, canControl: false, hasSong: true } as const
+
+  it('just plays outside a room', () => {
+    expect(playChoice({ ...room, inRoom: false })).toBe('local')
+  })
+
+  it('plays only for you while you are on your own', () => {
+    expect(playChoice({ ...room, away: 'own', canControl: true })).toBe('own')
+    expect(playChoice({ ...room, away: 'paused' })).toBe('own')
+  })
+
+  it('plays for everyone when you have control, and asks when you do not', () => {
+    expect(playChoice({ ...room, canControl: true })).toBe('everyone')
+    expect(playChoice(room)).toBe('ask')
+  })
+
+  it('starts a silent room by adding the song, which anyone may do', () => {
+    expect(playChoice({ ...room, hasSong: false })).toBe('add')
   })
 })

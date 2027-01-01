@@ -1,16 +1,15 @@
 /** The Room tab: start or leave a room, see who's in it, the shared queue, and (for the host) who can do what. */
-import { Component } from 'preact'
 import { useState } from 'preact/hooks'
-import type { Messages } from '../../shared/i18n'
 import { inviteUrl } from '../../shared/room/links'
-import { can, findMember } from '../../shared/room/members'
+import { can } from '../../shared/room/members'
 import type { RoomView } from '../../shared/room/protocol'
 import { MAX_QUEUE, type JoinMode, type Member } from '../../shared/room/types'
-import { canAddCurrent, memberActions, rowActions, skipVote } from '../../shared/room/ui'
+import { canAddCurrent, memberActions, skipVote } from '../../shared/room/ui'
 import { dropInvite, joinRoom, leaveRoom, sendRoom, signIn, startRoom } from '../room'
 import { addMyQueue, addSong } from '../room-adding'
 import { toast, updateSettings, useT, useUi } from '../store'
 import { Icon } from './icons'
+import { RecentSongs, RoomQueue } from './songs'
 import { Button, IconButton, Row, Section, Switch } from './ui'
 
 const MODE_IDS: JoinMode[] = ['accepted', 'public', 'invite']
@@ -95,54 +94,25 @@ function MemberRow({ view, you, m }: { view: RoomView; you: string; m: Member })
   )
 }
 
-interface QueueRowProps {
-  uid: string
-  title: string
-  artist: string
-  byName: string
-  byYou: boolean
-  index: number
-  canRemove: boolean
-  canUp: boolean
-  canDown: boolean
-  /** The room text in use: a change of language redraws every row. */
-  t: Messages['room']
-}
-
-/**
- * Takes only plain values and redraws only when one changes, so a vote, an ad or a join doesn't redraw all 200 rows.
- * A class because the project has no memo helper, and this is all `memo` would do.
- */
-class QueueRow extends Component<QueueRowProps> {
-  shouldComponentUpdate(next: QueueRowProps) {
-    const a = this.props
-    return a.uid !== next.uid || a.title !== next.title || a.artist !== next.artist || a.byName !== next.byName || a.byYou !== next.byYou
-      || a.index !== next.index || a.canRemove !== next.canRemove || a.canUp !== next.canUp || a.canDown !== next.canDown || a.t !== next.t
-  }
-
-  render({ uid, title, artist, byName, byYou, index, canRemove, canUp, canDown, t }: QueueRowProps) {
-    return (
-      <div class="room-song">
-        <span class="num">{index + 1}</span>
-        <div class="song-text">
-          <div class="song-title" dir="auto">{title}</div>
-          <div class="faint" dir="auto">{t.queue.byLine(artist, byName, byYou)}</div>
-        </div>
-        {canUp && <IconButton icon="up" size={18} label={t.queue.moveUp} onClick={() => sendRoom({ t: 'move', uid, to: index - 1 })} />}
-        {canDown && <IconButton icon="down" size={18} label={t.queue.moveDown} onClick={() => sendRoom({ t: 'move', uid, to: index + 1 })} />}
-        {canRemove && <IconButton icon="close" size={18} label={t.queue.remove(title)} onClick={() => sendRoom({ t: 'remove', uid })} />}
-      </div>
-    )
-  }
+function VoteSkip({ view, you }: { view: RoomView; you: string }) {
+  const t = useT().room
+  const away = useUi((s) => s.room.away)
+  // On your own you don't vote; the button would only come back when the relay's view catches up.
+  const vote = away ? null : skipVote(view, you)
+  if (!vote) return null
+  return (
+    <button type="button" class="btn" aria-pressed={vote.voted}
+      onClick={() => sendRoom({ t: 'voteSkip', seq: view.playback.seq, on: !vote.voted })}>
+      <Icon name="next" size={18} />
+      <span>{t.controls.voteSkip(vote.count, vote.needed)}</span>
+    </button>
+  )
 }
 
 /** Shuffle and repeat for the room. Everyone sees the state; only people with control can change it. */
 function PlayControls({ view, you }: { view: RoomView; you: string }) {
   const t = useT().room
   const control = can(view, you, 'control')
-  const away = useUi((s) => s.room.away)
-  // On your own you don't vote; the button would only come back when the relay's view catches up.
-  const vote = away ? null : skipVote(view, you)
   const repeat = (mode: 'queue' | 'one') => sendRoom({ t: 'setRepeat', mode: view.repeat === mode ? 'off' : mode })
   return (
     <div class="room-controls">
@@ -158,13 +128,7 @@ function PlayControls({ view, you }: { view: RoomView; you: string }) {
         <Icon name="repeatOne" size={18} />
         <span>{t.controls.repeatOne}</span>
       </button>
-      {vote && (
-        <button type="button" class="btn" aria-pressed={vote.voted}
-          onClick={() => sendRoom({ t: 'voteSkip', seq: view.playback.seq, on: !vote.voted })}>
-          <Icon name="next" size={18} />
-          <span>{t.controls.voteSkip(vote.count, vote.needed)}</span>
-        </button>
-      )}
+      <VoteSkip view={view} you={you} />
     </div>
   )
 }
@@ -217,7 +181,7 @@ function AddMenu() {
   )
 }
 
-function InRoom({ view, you }: { view: RoomView; you: string }) {
+function InRoom({ view, you, full }: { view: RoomView; you: string; full?: boolean }) {
   const all = useT()
   const t = all.room
   const phase = useUi((s) => s.room.phase)
@@ -245,6 +209,7 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
       <div class="room-members">
         {view.members.map((m) => <MemberRow key={m.id} view={view} you={you} m={m} />)}
       </div>
+      {full && <div class="room-controls"><VoteSkip view={view} you={you} /></div>}
 
       {view.requests && view.requests.length > 0 && (
         <Section title={t.inRoom.asking}>
@@ -279,38 +244,35 @@ function InRoom({ view, you }: { view: RoomView; you: string }) {
         </Section>
       )}
 
-      <Section title={t.inRoom.nowPlaying}>
-        {now ? (
-          <div class="room-song now">
-            <Icon name="note" size={18} />
-            <div class="song-text">
-              <div class="song-title" dir="auto">{now.title}</div>
-              <div class="faint" dir="auto">{now.artist}</div>
-            </div>
-          </div>
-        ) : (
-          <p class="hint">{t.inRoom.nothingYet}</p>
-        )}
-        {now && <PlayControls view={view} you={you} />}
-      </Section>
-
-      <Section title={t.inRoom.upNext(view.queue.length, MAX_QUEUE)}>
-        {view.queue.length === 0 && <p class="hint">{t.inRoom.queueIsEmpty}</p>}
-        {view.queue.map((q, i) => {
-          const actions = rowActions(view, you, q)
-          const by = findMember(view, q.addedBy)
-          return (
-            <QueueRow key={q.uid} uid={q.uid} title={q.title} artist={q.artist} byName={by ? by.name : ''} byYou={!!by && q.addedBy === you}
-              index={i} canRemove={actions.includes('remove')} canUp={actions.includes('moveUp')} canDown={actions.includes('moveDown')} t={t} />
-          )
-        })}
-        <AddMenu />
-      </Section>
+      {!full && (
+        <>
+          <RecentSongs view={view} you={you} />
+          <Section title={t.inRoom.nowPlaying}>
+            {now ? (
+              <div class="room-song now">
+                <Icon name="note" size={18} />
+                <div class="song-text">
+                  <div class="song-title" dir="auto">{now.title}</div>
+                  <div class="faint" dir="auto">{now.artist}</div>
+                </div>
+              </div>
+            ) : (
+              <p class="hint">{t.inRoom.nothingYet}</p>
+            )}
+            {now && <PlayControls view={view} you={you} />}
+          </Section>
+          <Section title={t.inRoom.upNext(view.queue.length, MAX_QUEUE)}>
+            <RoomQueue view={view} you={you} />
+            <AddMenu />
+          </Section>
+        </>
+      )}
     </div>
   )
 }
 
-export function RoomPanel() {
+/** `full`: in full screen, where the queue and the player's buttons have places of their own. */
+export function RoomPanel({ full }: { full?: boolean }) {
   const all = useT()
   const t = all.room
   const consented = useUi((s) => s.settings.privacy.consented)
@@ -343,7 +305,7 @@ export function RoomPanel() {
       </Empty>
     )
   }
-  if ((r.phase === 'in' || r.phase === 'reconnecting') && r.view && r.you) return <InRoom view={r.view} you={r.you} />
+  if ((r.phase === 'in' || r.phase === 'reconnecting') && r.view && r.you) return <InRoom view={r.view} you={r.you} full={full} />
   if (r.phase === 'reconnecting') return <Empty icon="people" text={t.panel.connecting} />
   return <Start />
 }

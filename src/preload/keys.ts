@@ -1,13 +1,9 @@
 /** In-app shortcuts. Global ones are grabbed by Windows before they reach the page, so they're handled in main. */
 import { ACTION_IDS, eventToAccelerator, normalize } from '../shared/shortcuts'
 import { runAction } from './actions'
+import { isTyping } from './overlay/typing'
 import { openSongPrompt } from './room'
 import { getState, setState, updateSettings } from './store'
-
-const isTyping = (e: KeyboardEvent): boolean => {
-  const el = e.composedPath()[0] as HTMLElement | undefined
-  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
-}
 
 export function setupKeys(): void {
   window.addEventListener(
@@ -37,14 +33,14 @@ export function setupKeys(): void {
           setState({ whatsNew: false })
           updateSettings('onboarding', { notesSeen: s.version })
         }
-        else if (s.fullLyrics) setState({ fullLyrics: false })
+        else if (s.fullLyrics) setState(s.fullPanel ? { fullPanel: null } : { fullLyrics: false })
         else setState({ panel: null, draftTheme: null })
         e.preventDefault()
         e.stopPropagation()
         return
       }
 
-      // Plain keys while typing (e.g. in YTM's search box) belong to the text field.
+      // Plain keys while typing (in YTM's search box, or a field of ours) belong to the field.
       if (isTyping(e) && !e.ctrlKey && !e.altKey) return
       const accel = eventToAccelerator(e)
       if (!accel) return
