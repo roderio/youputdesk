@@ -6,7 +6,7 @@
  * privacy screen: until then YouputDesk never contacts GitHub.
  */
 import { app, dialog } from 'electron'
-import updater from 'electron-updater'
+import updater, { type UpdateInfo } from 'electron-updater'
 import { allows } from '../shared/settings'
 import { ctx, showMainWindow } from './context'
 import { m } from './language'
@@ -48,6 +48,8 @@ function install(undo: () => void): void {
   }
   setTimeout(() => {
     try {
+      // Silent, then start the new version. On Windows the installer shows its own small window all the same,
+      // as it takes around half a minute (build/installer.nsh).
       autoUpdater.quitAndInstall(true, true)
     } catch (err) {
       console.warn('[YouputDesk] Update install failed:', err instanceof Error ? err.message : err)
@@ -63,6 +65,20 @@ let launch: {
   downloaded(version: string): void
   failed(): void
 } | null = null
+
+/**
+ * Started by the installer, after an update or after one that couldn't be installed (see build/installer.nsh).
+ * Either way the app should simply open: trying again straight away could go round in circles.
+ */
+const afterInstall = (): boolean => process.argv.includes('--updated')
+
+/**
+ * Whether an update brings another Electron than this one (the release feed says which, see scripts/release-info.mjs).
+ * Then nearly the whole installer is new, and fetching only the changed pieces means hundreds of small requests, one
+ * after another: 1.5 MB/s where a single download of the file got 15.
+ */
+const hasNewEngine = (info: UpdateInfo & { vendor?: { electron?: string } }): boolean =>
+  !!info.vendor?.electron && info.vendor.electron !== process.versions.electron
 
 /** Installed builds only: the portable exe can't replace itself, and dev builds have nothing to update. */
 export const canUpdate = (): boolean => app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR
@@ -105,7 +121,6 @@ export function restartToUpdate(): void {
   ctx.main?.hide()
   openSplash(() => {})
   sendSplash({ phase: 'installing', version: downloadedVersion })
-  // Silent: the window above is the progress UI. Then start the new version.
   install(showMainWindow)
 }
 
@@ -140,13 +155,20 @@ export function runLaunchUpdate(onDone: () => void): void {
     clearTimeout(splashTimer)
     clearTimeout(timeout)
     launch = null
-    closeSplash()
+    // The small window stays up until the main one appears (window.ts closes it).
+    sendSplash({ phase: 'opening' })
     onDone()
     schedule(CHECK_EVERY_MS)
   }
   const showSplash = () => {
     clearTimeout(splashTimer)
     openSplash(finish)
+  }
+
+  if (afterInstall()) {
+    showSplash()
+    finish()
+    return
   }
 
   sendSplash({ phase: 'checking' })
@@ -196,7 +218,7 @@ function runFakeUpdate(onDone: () => void): void {
     if (finished) return
     finished = true
     timers.forEach(clearTimeout)
-    closeSplash()
+    sendSplash({ phase: 'opening' })
     onDone()
   }
   const at = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms))
@@ -246,7 +268,11 @@ export function setupUpdater(): void {
   // Updates install at launch (or on "Restart now"), never on quit.
   autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.logger = null
-  autoUpdater.on('update-available', (info) => launch?.available(info.version))
+  autoUpdater.on('update-available', (info) => {
+    // The download starts right after this event.
+    autoUpdater.disableDifferentialDownload = hasNewEngine(info)
+    launch?.available(info.version)
+  })
   autoUpdater.on('download-progress', (p) => launch?.progress(p))
   autoUpdater.on('update-downloaded', (info) => {
     downloadedVersion = info.version

@@ -63,6 +63,9 @@ window.updater.onStatus((s) => {
   } else if (s.phase === 'installing') {
     $('status').textContent = statusText(lang, 'installing', s.version)
     $('detail').textContent = backSoon(lang)
+  } else if (s.phase === 'opening') {
+    $('status').textContent = statusText(lang, 'opening')
+    $('detail').textContent = ''
   }
 })
 

@@ -62,3 +62,51 @@ describe('a failed install', () => {
     expect(onDone).toHaveBeenCalled()
   })
 })
+
+describe('downloading', () => {
+  // Fetching only the changed pieces means hundreds of small requests, one after another, once the engine is new.
+  it('fetches the whole file when the update comes with another Electron', () => {
+    h.updater.emit('update-available', { version: '0.3.1', vendor: { electron: '0.0.1' } })
+    expect(h.updater.disableDifferentialDownload).toBe(true)
+  })
+
+  it('fetches only what changed when Electron is the same, or the feed doesn’t say', () => {
+    h.updater.emit('update-available', { version: '0.3.1', vendor: { electron: process.versions.electron } })
+    expect(h.updater.disableDifferentialDownload).toBe(false)
+    h.updater.emit('update-available', { version: '0.3.1' })
+    expect(h.updater.disableDifferentialDownload).toBe(false)
+  })
+})
+
+describe('opening the app after the check', () => {
+  const argv = process.argv
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    process.argv = argv
+  })
+
+  it('keeps the small window up, saying so, until the main window appears', async () => {
+    vi.mocked(h.updater.checkForUpdates as () => Promise<unknown>).mockResolvedValueOnce({ isUpdateAvailable: false })
+    const onDone = vi.fn()
+    runLaunchUpdate(onDone)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(onDone).toHaveBeenCalledOnce()
+    expect(h.sendSplash).toHaveBeenLastCalledWith({ phase: 'opening' })
+    expect(h.closeSplash).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t check or install again right after an update, even one that failed', async () => {
+    process.argv = [...argv, '--updated']
+    const onDone = vi.fn()
+    runLaunchUpdate(onDone)
+    expect(h.openSplash).toHaveBeenCalled()
+    expect(h.sendSplash).toHaveBeenLastCalledWith({ phase: 'opening' })
+    expect(onDone).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(h.updater.checkForUpdates).not.toHaveBeenCalled()
+  })
+})

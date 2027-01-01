@@ -20,7 +20,8 @@ export function formatProgress(transferred: number, total?: number, bytesPerSeco
 }
 
 /** The status line for a phase. `version` is the update's, once known. */
-export function phaseText(t: Messages['updater'], phase: 'checking' | 'downloading' | 'installing', version?: string): string {
+export function phaseText(t: Messages['updater'], phase: 'checking' | 'downloading' | 'installing' | 'opening', version?: string): string {
   if (phase === 'checking') return t.checking
+  if (phase === 'opening') return t.opening
   return phase === 'downloading' ? t.downloading(version ?? '') : t.installing(version ?? '')
 }

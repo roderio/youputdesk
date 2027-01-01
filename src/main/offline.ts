@@ -17,7 +17,13 @@ import { isMainAllowed } from './navigation'
 /** Matches each theme's page background, so the view never flashes the other colour while it loads. */
 const background = (): string => (nativeTheme.shouldUseDarkColors ? '#030303' : '#f6f6f7')
 
-export function setupOfflineScreen(win: BrowserWindow): void {
+/** A load that hasn't answered by now probably never will: start it over. */
+const HUNG_MS = 30_000
+
+export function setupOfflineScreen(win: BrowserWindow): {
+  /** The first load is taking too long: say so over the blank window, while the load carries on. */
+  stalled(): void
+} {
   const page = win.webContents
   let view: WebContentsView | null = null
   /** The page to load again: the one that failed, if the main window may show it. */
@@ -25,6 +31,8 @@ export function setupOfflineScreen(win: BrowserWindow): void {
   /** The load in progress (or the last one) failed for lack of a connection. */
   let failed = false
   let retrying = false
+  /** Up because the page is slow, not because it failed: goes away as soon as there is something to see. */
+  let waiting = false
   let attempt = 0
   let timer: NodeJS.Timeout | undefined
 
@@ -68,6 +76,7 @@ export function setupOfflineScreen(win: BrowserWindow): void {
   function hide(): void {
     clearTimeout(timer)
     attempt = 0
+    waiting = false
     const v = view
     view = null
     if (!v) return
@@ -81,6 +90,10 @@ export function setupOfflineScreen(win: BrowserWindow): void {
     if (retrying || !view) return
     retrying = true
     send()
+    timer = setTimeout(() => {
+      retrying = false
+      retry()
+    }, HUNG_MS)
     // The offline screen handles a failure; the rejection carries nothing more.
     page.loadURL(url).catch(() => {})
   }
@@ -98,6 +111,9 @@ export function setupOfflineScreen(win: BrowserWindow): void {
     failed = true
     url = isMainAllowed(failedUrl) ? failedUrl : YTM_URL
     show()
+  })
+  page.on('dom-ready', () => {
+    if (waiting && !failed) hide()
   })
   page.on('did-stop-loading', () => {
     retrying = false
@@ -127,4 +143,13 @@ export function setupOfflineScreen(win: BrowserWindow): void {
     clearTimeout(timer)
     nativeTheme.off('updated', recolour)
   })
+
+  return {
+    stalled() {
+      if (view) return
+      waiting = true
+      show()
+      timer = setTimeout(retry, HUNG_MS)
+    },
+  }
 }

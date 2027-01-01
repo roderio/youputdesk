@@ -738,6 +738,7 @@ export const ckb: Messages = {
     downloading: (version: string) => `داگرتنی YouputDesk${version ? ` ${version}` : ''}`,
     installing: (version: string) => `دامەزراندنی YouputDesk${version ? ` ${version}` : ''}…`,
     backSoon: 'چەند چرکەیەکی تر دەگەڕێتەوە',
+    opening: 'YouputDesk دەکرێتەوە…',
     skip: 'بۆ ئێستا تێیپەڕێنە',
     megabytes: (n: string) => `${n} MB`,
     megabytesOf: (done: string, total: string) => `${done} / ${total} MB`,

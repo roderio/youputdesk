@@ -8,6 +8,7 @@ import { openExternal } from './external'
 import { m } from './language'
 import { isGoogleSignIn, isMainAllowed } from './navigation'
 import { setupOfflineScreen } from './offline'
+import { closeSplash } from './splash'
 import { store } from './store'
 import { setupTaskbar } from './taskbar'
 import { showTrayHint } from './tray'
@@ -18,6 +19,12 @@ function restoredBounds() {
   return bounds && isOnScreen(bounds) ? bounds : undefined
 }
 
+/**
+ * YouTube Music normally draws within a few seconds. When it hasn't by now the connection is stuck or very slow:
+ * show the window anyway, or the app looks like it never opened.
+ */
+const STALLED_MS = 10_000
+
 // With the updater window up at launch, the main window loads hidden and appears once both it
 // and the update check are done.
 let ready = false
@@ -27,6 +34,7 @@ let released = true
 function present(win: BrowserWindow): void {
   if (store.get('window.maximized')) win.maximize()
   win.show()
+  closeSplash()
 }
 
 /** Lets a deferred main window appear: right away if it has loaded, else as soon as it has. */
@@ -62,10 +70,18 @@ export function createMainWindow(opts: { deferShow?: boolean } = {}): BrowserWin
     },
   })
 
-  win.once('ready-to-show', () => {
+  const appear = () => {
+    clearTimeout(stalled)
+    if (ready) return
     ready = true
     if (released) present(win)
-  })
+  }
+  win.once('ready-to-show', appear)
+  const stalled = setTimeout(() => {
+    offline.stalled()
+    appear()
+  }, STALLED_MS)
+  win.once('closed', () => clearTimeout(stalled))
 
   let saveTimer: NodeJS.Timeout | undefined
   const saveBounds = () => {
@@ -123,7 +139,7 @@ export function createMainWindow(opts: { deferShow?: boolean } = {}): BrowserWin
   })
 
   // Without a connection, a local page says so and reconnects; the rejected load needs nothing more.
-  setupOfflineScreen(win)
+  const offline = setupOfflineScreen(win)
   win.loadURL(YTM_URL).catch(() => {})
   return win
 }

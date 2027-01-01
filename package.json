@@ -94,6 +94,7 @@
       "runAfterFinish": true,
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
+    "beforePack": "./scripts/release-info.mjs",
     "asar": true,
     "electronFuses": {
       "runAsNode": false,
